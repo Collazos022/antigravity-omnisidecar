@@ -67,7 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const htmlFiles = allFiles.filter(f => f.ext === '.html' || f.ext === '.htm');
       const cssFiles = allFiles.filter(f => f.ext === '.css');
       const pdfFiles = allFiles.filter(f => f.ext === '.pdf');
-      const otherFiles = allFiles.filter(f => !['.html', '.htm', '.css', '.pdf'].includes(f.ext));
+      const codeFiles = allFiles.filter(f => !['.html', '.htm', '.css', '.pdf'].includes(f.ext));
 
       function appendGroup(label, list) {
         if (list.length === 0) return;
@@ -85,7 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
       appendGroup('🌐 Archivos Web (HTML)', htmlFiles);
       appendGroup('🎨 Hojas de Estilos (CSS)', cssFiles);
       appendGroup('📄 Documentos (PDF)', pdfFiles);
-      appendGroup('📁 Otros Archivos de Código', otherFiles);
+      appendGroup('💻 Archivos de Código / Script', codeFiles);
 
       // Si hay un archivo actualmente abierto, mantenerlo seleccionado
       if (currentFile) {
@@ -96,8 +96,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
-      // De lo contrario, abrir el primer archivo HTML o el primer archivo de la lista
-      const defaultToOpen = htmlFiles[0] || allFiles[0];
+      // Priorizar HTML o CSS, luego código general, luego PDF
+      const defaultToOpen = htmlFiles[0] || cssFiles[0] || codeFiles[0] || pdfFiles[0];
       if (defaultToOpen) {
         fileSelect.value = defaultToOpen.fullPath;
         openFile(defaultToOpen);

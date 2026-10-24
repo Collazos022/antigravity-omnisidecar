@@ -7,8 +7,8 @@ const DEFAULT_PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 58900;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 // Extensiones de archivos admitidas para exploración
-const SUPPORTED_TEXT_EXTS = new Set(['.html', '.htm', '.css', '.js', '.json', '.md', '.txt', '.svg']);
-const SUPPORTED_BIN_EXTS = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp']);
+const SUPPORTED_TEXT_EXTS = new Set(['.html', '.htm', '.css', '.js', '.json', '.md', '.txt', '.svg', '.py']);
+const SUPPORTED_PDF_EXTS = new Set(['.pdf']);
 const IGNORED_DIRS = new Set(['node_modules', '.git', 'archive', '.gemini', '.cache', 'dist', 'build']);
 
 // Obtener el espacio de trabajo activo (Workspace)
@@ -34,7 +34,7 @@ function scanWorkspaceFiles(dir, baseDir = dir, result = []) {
         scanWorkspaceFiles(fullPath, baseDir, result);
       } else if (entry.isFile()) {
         const ext = path.extname(entry.name).toLowerCase();
-        if (SUPPORTED_TEXT_EXTS.has(ext) || SUPPORTED_BIN_EXTS.has(ext)) {
+        if (SUPPORTED_TEXT_EXTS.has(ext) || SUPPORTED_PDF_EXTS.has(ext)) {
           const stats = fs.statSync(fullPath);
           result.push({
             name: entry.name,
@@ -61,13 +61,10 @@ const MIME_TYPES = {
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.pdf': 'application/pdf',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8',
-  '.md': 'text/markdown; charset=utf-8'
+  '.md': 'text/markdown; charset=utf-8',
+  '.py': 'text/plain; charset=utf-8'
 };
 
 // Última marca de tiempo de guardado (para live reload)
@@ -123,7 +120,7 @@ const server = http.createServer((req, res) => {
     }
 
     const ext = path.extname(resolved).toLowerCase();
-    const isRaw = query.raw === '1' || ext === '.pdf' || SUPPORTED_BIN_EXTS.has(ext);
+    const isRaw = query.raw === '1' || ext === '.pdf';
 
     if (isRaw) {
       const mime = MIME_TYPES[ext] || 'application/octet-stream';
