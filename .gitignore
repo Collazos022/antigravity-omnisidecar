@@ -16,7 +16,9 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Temporales de compilación / pruebas
+# Temporales de compilación / pruebas y empaquetado
 tmp/
 temp/
 *.tmp
+dist/
+*.zip
