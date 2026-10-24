@@ -1,0 +1,20 @@
+{
+  "name": "workspace-studio",
+  "version": "1.0.0",
+  "description": "Suite de edición de código HTML/CSS, vista previa en vivo y visor PDF para el panel auxiliar de Antigravity 2.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/verify_endpoints.js"
+  },
+  "keywords": [
+    "antigravity",
+    "sidecar",
+    "ui-plugin",
+    "html-editor",
+    "live-preview",
+    "pdf-viewer"
+  ],
+  "author": "cared",
+  "license": "MIT"
+}

@@ -1,0 +1,418 @@
+/* ==========================================================
+   WORKSPACE STUDIO - ESTILOS VISUALES (ESTILO G-HELPER / DARK MODERN)
+   ========================================================== */
+
+/* Variables por defecto (Modo Oscuro Antigravity #191919 / #262626) */
+:root {
+  --bg-app: #191919;
+  --bg-panel: #262626;
+  --bg-surface: #202020;
+  --bg-input: #1b1b1b;
+  --border-color: #333333;
+  --border-focus: #4f80ff;
+  
+  --text-primary: #ffffff;
+  --text-secondary: #a0a0a0;
+  --text-muted: #707070;
+  
+  --accent-primary: #007acc;
+  --accent-hover: #0098ff;
+  --accent-success: #28a745;
+  --accent-warning: #ff9800;
+  
+  --line-num-color: #606060;
+  --line-num-bg: #1c1c1c;
+
+  --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-code: 'Cascadia Code', Consolas, 'Fira Code', Menlo, Monaco, 'Courier New', monospace;
+}
+
+/* Sincronización Automática con Tema Claro */
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg-app: #ffffff;
+    --bg-panel: #f4f5f7;
+    --bg-surface: #eaecef;
+    --bg-input: #ffffff;
+    --border-color: #d0d7de;
+    --border-focus: #0969da;
+    
+    --text-primary: #1f2328;
+    --text-secondary: #57606a;
+    --text-muted: #8c959f;
+    
+    --accent-primary: #0969da;
+    --accent-hover: #0856b3;
+    --accent-success: #1a7f37;
+    --accent-warning: #9a6700;
+    
+    --line-num-color: #8c959f;
+    --line-num-bg: #f6f8fa;
+  }
+}
+
+/* Reset y caja */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-family);
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+/* Estructura general */
+.studio-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  background-color: var(--bg-app);
+}
+
+/* ==========================================================
+   CABECERA Y HERRAMIENTAS
+   ========================================================== */
+.studio-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  background-color: var(--bg-panel);
+  border-bottom: 1px solid var(--border-color);
+  min-height: 48px;
+  flex-wrap: wrap;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.app-brand {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.version-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-secondary);
+}
+
+.file-selector-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  max-width: 320px;
+}
+
+.studio-select {
+  width: 100%;
+  padding: 6px 10px;
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.studio-select:focus {
+  border-color: var(--border-focus);
+}
+
+.icon-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 5px;
+  padding: 5px 8px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.icon-btn:hover {
+  background: var(--border-color);
+}
+
+/* Pestañas de Vista (Código / Navegador / PDF) */
+.header-center {
+  display: flex;
+  align-items: center;
+}
+
+.view-tabs {
+  display: flex;
+  background-color: var(--bg-surface);
+  padding: 3px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  gap: 2px;
+}
+
+.tab-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.tab-btn:hover {
+  color: var(--text-primary);
+}
+
+.tab-btn.active {
+  background-color: var(--bg-panel);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+/* Botón Guardar Cambios */
+.header-right {
+  display: flex;
+  align-items: center;
+}
+
+.save-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.05s ease;
+}
+
+.save-btn:hover {
+  background-color: var(--accent-hover);
+}
+
+.save-btn:active {
+  transform: translateY(1px);
+}
+
+.save-btn.saved {
+  background-color: var(--accent-success) !important;
+}
+
+/* ==========================================================
+   ÁREA DE CONTENIDO PRINCIPAL
+   ========================================================== */
+.studio-main {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-app);
+}
+
+.view-panel {
+  display: none;
+  width: 100%;
+  height: 100%;
+}
+
+.view-panel.active {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Modo Código */
+.editor-wrapper {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-app);
+}
+
+.line-numbers {
+  width: 48px;
+  padding: 12px 8px;
+  text-align: right;
+  background-color: var(--line-num-bg);
+  color: var(--line-num-color);
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 20px;
+  user-select: none;
+  border-right: 1px solid var(--border-color);
+  overflow: hidden;
+  white-space: pre;
+}
+
+.code-textarea {
+  flex: 1;
+  height: 100%;
+  padding: 12px;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 20px;
+  border: none;
+  outline: none;
+  resize: none;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 2;
+}
+
+/* Modo Navegador (Live Preview) */
+.preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  background-color: var(--bg-panel);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.preview-url-badge {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-family: var(--font-code);
+}
+
+.preview-action-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.preview-action-btn:hover {
+  background: var(--border-color);
+}
+
+.preview-frame-container {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  background-color: #ffffff; /* El fondo web default del navegador */
+}
+
+#previewFrame {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+
+/* Modo Visor PDF */
+.pdf-container {
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg-surface);
+}
+
+#pdfFrame {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+
+/* ==========================================================
+   BARRA DE ESTADO INFERIOR
+   ========================================================== */
+.studio-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 16px;
+  background-color: var(--bg-panel);
+  border-top: 1px solid var(--border-color);
+  font-size: 11px;
+  color: var(--text-secondary);
+  height: 26px;
+  user-select: none;
+}
+
+.footer-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 45%;
+}
+
+.footer-center {
+  display: flex;
+  align-items: center;
+}
+
+.status-clean {
+  color: var(--accent-success);
+  font-weight: 600;
+}
+
+.status-dirty {
+  color: var(--accent-warning);
+  font-weight: 600;
+}
+
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-code);
+}
+
+.footer-sep {
+  color: var(--text-muted);
+}

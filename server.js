@@ -1,0 +1,294 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const url = require('url');
+
+const DEFAULT_PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 58900;
+const PUBLIC_DIR = path.join(__dirname, 'public');
+
+// Extensiones de archivos admitidas para exploración
+const SUPPORTED_TEXT_EXTS = new Set(['.html', '.htm', '.css', '.js', '.json', '.md', '.txt', '.svg']);
+const SUPPORTED_BIN_EXTS = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp']);
+const IGNORED_DIRS = new Set(['node_modules', '.git', 'archive', '.gemini', '.cache', 'dist', 'build']);
+
+// Obtener el espacio de trabajo activo (Workspace)
+function getActiveWorkspace() {
+  const envWorkspace = process.env.ANTIGRAVITY_WORKSPACE_ROOT || process.env.WORKSPACE_ROOT;
+  if (envWorkspace && fs.existsSync(envWorkspace)) {
+    return path.resolve(envWorkspace);
+  }
+  // Si estamos en un subdirectorio o ejecutando directamente
+  return path.resolve(process.cwd());
+}
+
+// Escanear archivos en el workspace
+function scanWorkspaceFiles(dir, baseDir = dir, result = []) {
+  try {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.name.startsWith('.') && entry.name !== '.gitignore') continue;
+      if (IGNORED_DIRS.has(entry.name)) continue;
+
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        scanWorkspaceFiles(fullPath, baseDir, result);
+      } else if (entry.isFile()) {
+        const ext = path.extname(entry.name).toLowerCase();
+        if (SUPPORTED_TEXT_EXTS.has(ext) || SUPPORTED_BIN_EXTS.has(ext)) {
+          const stats = fs.statSync(fullPath);
+          result.push({
+            name: entry.name,
+            relPath: path.relative(baseDir, fullPath).replace(/\\/g, '/'),
+            fullPath: fullPath,
+            ext: ext,
+            size: stats.size,
+            mtime: stats.mtimeMs
+          });
+        }
+      }
+    }
+  } catch (err) {
+    console.error('[Workspace Studio] Error al escanear directorio:', err.message);
+  }
+  return result;
+}
+
+// MIME types
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8'
+};
+
+// Última marca de tiempo de guardado (para live reload)
+let lastSaveTimestamp = Date.now();
+
+const server = http.createServer((req, res) => {
+  const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+  const pathname = parsedUrl.pathname;
+  const query = Object.fromEntries(parsedUrl.searchParams.entries());
+
+  // Habilitar CORS para integración fluida en Auxiliary Pane
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
+  // API: Espacio de trabajo activo
+  if (pathname === '/api/workspace' && req.method === 'GET') {
+    const ws = getActiveWorkspace();
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ workspace: ws }));
+    return;
+  }
+
+  // API: Listar archivos
+  if (pathname === '/api/files' && req.method === 'GET') {
+    const customDir = query.dir ? path.resolve(query.dir) : getActiveWorkspace();
+    const files = scanWorkspaceFiles(customDir);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ workspace: customDir, files: files }));
+    return;
+  }
+
+  // API: Obtener archivo (contenido de texto o binario)
+  if (pathname === '/api/file' && req.method === 'GET') {
+    const targetPath = query.path;
+    if (!targetPath) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Ruta no especificada' }));
+      return;
+    }
+
+    const resolved = path.isAbsolute(targetPath) ? targetPath : path.resolve(getActiveWorkspace(), targetPath);
+    if (!fs.existsSync(resolved)) {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Archivo no encontrado' }));
+      return;
+    }
+
+    const ext = path.extname(resolved).toLowerCase();
+    const isRaw = query.raw === '1' || ext === '.pdf' || SUPPORTED_BIN_EXTS.has(ext);
+
+    if (isRaw) {
+      const mime = MIME_TYPES[ext] || 'application/octet-stream';
+      const stat = fs.statSync(resolved);
+      res.writeHead(200, {
+        'Content-Type': mime,
+        'Content-Length': stat.size,
+        'Content-Disposition': `inline; filename="${encodeURIComponent(path.basename(resolved))}"`
+      });
+      const stream = fs.createReadStream(resolved);
+      stream.pipe(res);
+      return;
+    }
+
+    try {
+      const content = fs.readFileSync(resolved, 'utf8');
+      const stats = fs.statSync(resolved);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({
+        path: resolved,
+        name: path.basename(resolved),
+        ext: ext,
+        content: content,
+        mtime: stats.mtimeMs
+      }));
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+    return;
+  }
+
+  // API: Guardar cambios en un archivo
+  if (pathname === '/api/save' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body);
+        if (!data.path || typeof data.content !== 'string') {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Datos de guardado inválidos' }));
+          return;
+        }
+
+        const resolved = path.isAbsolute(data.path) ? data.path : path.resolve(getActiveWorkspace(), data.path);
+        
+        // Escribir archivo con codificación UTF-8 limpia
+        fs.writeFileSync(resolved, data.content, 'utf8');
+        lastSaveTimestamp = Date.now();
+
+        const stats = fs.statSync(resolved);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+          success: true,
+          path: resolved,
+          mtime: stats.mtimeMs,
+          message: 'Archivo guardado correctamente'
+        }));
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+    });
+    return;
+  }
+
+  // API: Comprobar actualización para Live Reload
+  if (pathname === '/api/live-status' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ lastSaveTimestamp: lastSaveTimestamp }));
+    return;
+  }
+
+  // Renderizado en vivo de HTML (Live View) con recarga automática inyectada
+  if (pathname === '/live-view' && req.method === 'GET') {
+    const targetPath = query.path;
+    if (!targetPath) {
+      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      res.end('Ruta no especificada');
+      return;
+    }
+
+    const resolved = path.isAbsolute(targetPath) ? targetPath : path.resolve(getActiveWorkspace(), targetPath);
+    if (!fs.existsSync(resolved)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Archivo no encontrado');
+      return;
+    }
+
+    try {
+      let htmlContent = fs.readFileSync(resolved, 'utf8');
+      const baseDir = path.dirname(resolved);
+
+      // Inyectar script de auto-reload conectado a /api/live-status
+      const reloadScript = `
+        <script>
+          (function() {
+            let lastTs = ${lastSaveTimestamp};
+            setInterval(async () => {
+              try {
+                const res = await fetch('/api/live-status');
+                const data = await res.json();
+                if (data.lastSaveTimestamp > lastTs) {
+                  lastTs = data.lastSaveTimestamp;
+                  window.location.reload();
+                }
+              } catch (e) {}
+            }, 800);
+          })();
+        </script>
+      `;
+
+      if (htmlContent.includes('</body>')) {
+        htmlContent = htmlContent.replace('</body>', `${reloadScript}</body>`);
+      } else {
+        htmlContent += reloadScript;
+      }
+
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(htmlContent);
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end('Error al procesar vista previa: ' + err.message);
+    }
+    return;
+  }
+
+  // Servir activos estáticos de la carpeta public/
+  let filePath = path.join(PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname);
+  if (!filePath.startsWith(PUBLIC_DIR)) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+
+  fs.stat(filePath, (err, stats) => {
+    if (err || !stats.isFile()) {
+      // Si no existe, servir index.html como fallback
+      filePath = path.join(PUBLIC_DIR, 'index.html');
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+
+    res.writeHead(200, { 'Content-Type': contentType });
+    fs.createReadStream(filePath).pipe(res);
+  });
+});
+
+function startServer(port = DEFAULT_PORT) {
+  server.listen(port, '127.0.0.1', () => {
+    console.log(`[Workspace Studio] Servidor activo en http://127.0.0.1:${port}`);
+    console.log(`[Workspace Studio] Espacio de trabajo activo: ${getActiveWorkspace()}`);
+  }).on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.log(`[Workspace Studio] Puerto ${port} en uso, probando puerto ${port + 1}...`);
+      startServer(port + 1);
+    } else {
+      console.error('[Workspace Studio] Error fatal al iniciar servidor:', err);
+    }
+  });
+}
+
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = { server, startServer, scanWorkspaceFiles };
