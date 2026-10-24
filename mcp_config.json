@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "workspace_studio_mcp": {
+      "command": "agy-node",
+      "args": ["mcp_entry.js"]
+    }
+  }
+}

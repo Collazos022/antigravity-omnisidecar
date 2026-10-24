@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workspace Studio v1.0.0</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="studio-container">
+    <!-- Barra Superior de Herramientas -->
+    <header class="studio-header">
+      <div class="header-left">
+        <span class="app-brand">💻 Workspace Studio <span class="version-tag">v1.0.0</span></span>
+        <div class="file-selector-wrapper">
+          <label for="fileSelect" class="visually-hidden">Seleccionar archivo</label>
+          <select id="fileSelect" class="studio-select" title="Seleccionar archivo del proyecto">
+            <option value="" disabled selected>Cargando archivos...</option>
+          </select>
+          <button id="btnRefreshFiles" class="icon-btn" title="Actualizar lista de archivos">🔄</button>
+        </div>
+      </div>
+
+      <div class="header-center">
+        <nav class="view-tabs" role="tablist">
+          <button id="tabCode" class="tab-btn active" role="tab" aria-selected="true">
+            💻 Ver Código
+          </button>
+          <button id="tabPreview" class="tab-btn" role="tab" aria-selected="false">
+            🌐 Vista Navegador
+          </button>
+          <button id="tabPdf" class="tab-btn" role="tab" aria-selected="false" style="display: none;">
+            📄 Visor PDF
+          </button>
+        </nav>
+      </div>
+
+      <div class="header-right">
+        <button id="btnSave" class="save-btn" title="Guardar cambios en disco (Ctrl+S)">
+          <span class="btn-icon">💾</span> <span class="btn-text">Guardar cambios</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="studio-main">
+      <!-- 1. Vista de Código -->
+      <section id="viewCode" class="view-panel active">
+        <div class="editor-wrapper">
+          <div id="lineNumbers" class="line-numbers" aria-hidden="true">1</div>
+          <textarea id="codeEditor" class="code-textarea" spellcheck="false" placeholder="Selecciona un archivo HTML o CSS para comenzar a editar..."></textarea>
+        </div>
+      </section>
+
+      <!-- 2. Vista Navegador (Live Preview) -->
+      <section id="viewPreview" class="view-panel">
+        <div class="preview-toolbar">
+          <span class="preview-url-badge" id="previewUrlLabel">🌐 Vista en vivo</span>
+          <button id="btnReloadPreview" class="preview-action-btn" title="Refrescar vista previa">🔄 Refrescar</button>
+        </div>
+        <div class="preview-frame-container">
+          <iframe id="previewFrame" title="Vista previa en navegador" sandbox="allow-scripts allow-same-origin allow-forms allow-modals"></iframe>
+        </div>
+      </section>
+
+      <!-- 3. Vista de Archivos PDF -->
+      <section id="viewPdf" class="view-panel">
+        <div class="pdf-container">
+          <iframe id="pdfFrame" title="Visor de archivos PDF"></iframe>
+        </div>
+      </section>
+    </main>
+
+    <!-- Barra de Estado Inferior -->
+    <footer class="studio-footer">
+      <div class="footer-left">
+        <span id="filePathLabel">Ningún archivo abierto</span>
+      </div>
+      <div class="footer-center">
+        <span id="saveStatusIndicator" class="status-clean">✓ Sincronizado</span>
+      </div>
+      <div class="footer-right">
+        <span id="editorStatsLabel">Líneas: 0 | Caracteres: 0</span>
+        <span class="footer-sep">•</span>
+        <span id="themeIndicator">Tema: Sistema</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
