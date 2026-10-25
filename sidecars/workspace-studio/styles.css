@@ -6,6 +6,7 @@
   /* Paleta Oscura predeterminada (Antigravity & VS Code Dark+) */
   --bg-main: #191919;
   --bg-panel: #202020;
+  --bg-sidebar: #1a1a1a;
   --bg-editor: #1e1e1e;
   --bg-gutter: #1e1e1e;
   --text-main: #ffffff;
@@ -13,6 +14,7 @@
   --text-gutter: #858585;
   --border-color: #2b2b2b;
   --btn-hover-bg: rgba(255, 255, 255, 0.08);
+  --item-active-bg: #2a2a2a;
   --tooltip-bg: #1f1f1f;
   --tooltip-border: #333333;
   --tooltip-text: #d4d4d4;
@@ -48,6 +50,7 @@
   :root {
     --bg-main: #f3f3f3;
     --bg-panel: #f8f8f8;
+    --bg-sidebar: #f0f0f0;
     --bg-editor: #ffffff;
     --bg-gutter: #f3f3f3;
     --text-main: #1e1e1e;
@@ -55,6 +58,7 @@
     --text-gutter: #237893;
     --border-color: #e5e5e5;
     --btn-hover-bg: rgba(0, 0, 0, 0.06);
+    --item-active-bg: #e2e2e2;
     --tooltip-bg: #ffffff;
     --tooltip-border: #cccccc;
     --tooltip-text: #333333;
@@ -132,10 +136,6 @@ body, html {
   flex-shrink: 0;
 }
 
-.brand-container:hover {
-  background-color: var(--btn-hover-bg);
-}
-
 .brand-logo {
   display: block;
 }
@@ -144,18 +144,16 @@ body, html {
   width: 1px;
   height: 14px;
   background-color: var(--border-color);
-  margin: 0 3px;
+  margin: 0 2px;
   flex-shrink: 0;
 }
 
 /* Barra de Ruta estilo openFile */
 .breadcrumb-wrapper {
-  position: relative;
   display: flex;
   align-items: center;
   min-width: 0;
   flex: 1;
-  max-width: 520px;
 }
 
 .breadcrumb-display {
@@ -165,15 +163,8 @@ body, html {
   padding: 4px 6px;
   border-radius: 6px;
   background-color: transparent;
-  cursor: pointer;
   min-width: 0;
-  flex: 1;
-  transition: background-color 0.15s ease;
   overflow: hidden;
-}
-
-.breadcrumb-display:hover {
-  background-color: var(--btn-hover-bg);
 }
 
 .breadcrumb-inner-path {
@@ -219,25 +210,6 @@ body, html {
   flex-shrink: 0;
 }
 
-.breadcrumb-caret {
-  font-size: 10px;
-  color: var(--text-muted);
-  margin-left: auto;
-  padding-left: 4px;
-  flex-shrink: 0;
-}
-
-.studio-select-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-  z-index: 5;
-}
-
 /* ==========================================================
    BOTONES DE ACCIÓN (ESTILO ANTIGRAVITY SIN REBORDE)
    ========================================================== */
@@ -269,6 +241,11 @@ body, html {
   color: #ffffff;
 }
 
+.action-btn.active {
+  background-color: var(--btn-hover-bg);
+  color: #ffffff;
+}
+
 .action-btn.active-preview {
   background-color: var(--btn-hover-bg);
   color: var(--accent-color);
@@ -292,61 +269,15 @@ body, html {
 }
 
 /* ==========================================================
-   TOOLTIPS FLOTANTES ESTILO ANTIGRAVITY (REFERENCIA VIEW DIFF)
+   ÁREA DE TRABAJO DIVIDIDA (EDITOR + PANEL LATERAL WORKSPACE)
    ========================================================== */
-[data-tooltip] {
+.studio-workspace-area {
+  display: flex;
+  flex: 1;
   position: relative;
+  overflow: hidden;
 }
 
-[data-tooltip]::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 50%;
-  transform: translateX(50%);
-  background-color: var(--tooltip-bg);
-  color: var(--tooltip-text);
-  font-size: 11px;
-  font-family: var(--font-ui);
-  padding: 4px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--tooltip-border);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.12s ease, transform 0.12s ease;
-  z-index: 1000;
-}
-
-[data-tooltip]:hover::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(50%) translateY(2px);
-}
-
-/* Ajustes de alineación para tooltips en los bordes */
-.header-right [data-tooltip]::after {
-  right: 0;
-  transform: none;
-}
-.header-right [data-tooltip]:hover::after {
-  transform: translateY(2px);
-}
-
-.brand-container[data-tooltip]::after {
-  left: 0;
-  right: auto;
-  transform: none;
-}
-.brand-container[data-tooltip]:hover::after {
-  transform: translateY(2px);
-}
-
-/* ==========================================================
-   CONTENEDOR PRINCIPAL
-   ========================================================== */
 .studio-main {
   flex: 1;
   position: relative;
@@ -362,6 +293,89 @@ body, html {
 
 .view-panel.active {
   display: block;
+}
+
+/* Panel Lateral Derecho de Archivos (Workspace Explorer) */
+.workspace-explorer-sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 210px;
+  background-color: var(--bg-sidebar);
+  border-left: 1px solid var(--border-color);
+  flex-shrink: 0;
+  transition: width 0.15s ease, opacity 0.15s ease;
+  overflow: hidden;
+}
+
+.workspace-explorer-sidebar.collapsed {
+  display: none;
+}
+
+.explorer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.explorer-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.explorer-file-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.explorer-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  text-decoration: none;
+  user-select: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.explorer-item:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--text-main);
+}
+
+.explorer-item.active {
+  background-color: var(--item-active-bg);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.explorer-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.explorer-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 0. Estado vacío */
@@ -657,6 +671,58 @@ body, html {
 
 .status-dirty {
   color: var(--accent-amber);
+}
+
+/* ==========================================================
+   TOOLTIPS FLOTANTES ESTILO ANTIGRAVITY (REFERENCIA VIEW DIFF)
+   ========================================================== */
+[data-tooltip] {
+  position: relative;
+}
+
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 50%;
+  transform: translateX(50%);
+  background-color: var(--tooltip-bg);
+  color: var(--tooltip-text);
+  font-size: 11px;
+  font-family: var(--font-ui);
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--tooltip-border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  z-index: 1000;
+}
+
+[data-tooltip]:hover::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(50%) translateY(2px);
+}
+
+.header-right [data-tooltip]::after {
+  right: 0;
+  transform: none;
+}
+.header-right [data-tooltip]:hover::after {
+  transform: translateY(2px);
+}
+
+.brand-container[data-tooltip]::after {
+  left: 0;
+  right: auto;
+  transform: none;
+}
+.brand-container[data-tooltip]:hover::after {
+  transform: translateY(2px);
 }
 
 /* ==========================================================

@@ -34,14 +34,7 @@
           </svg>
         </div>
 
-        <!-- 2. Botón de Actualizar lista de archivos junto al logo -->
-        <button id="btnRefreshFiles" class="action-btn" data-tooltip="Actualizar lista de archivos">
-          <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-            <path fill-rule="evenodd" clip-rule="evenodd" d="M13.451 8.5a5.5 5.5 0 1 1-1.3-3.664l1.242-1.243a.5.5 0 0 1 .854.354V7.5a.5.5 0 0 1-.5.5H10.25a.5.5 0 0 1-.354-.854l1.378-1.378a4.5 4.5 0 1 0 1.135 3.167.5.5 0 0 1 1 0 .5.5 0 0 1-.158.365z"/>
-          </svg>
-        </button>
-
-        <!-- 3. Botón de Cerrar documento actual junto al logo -->
+        <!-- 2. Botón de Cerrar documento actual junto al logo -->
         <button id="btnCloseFile" class="action-btn" data-tooltip="Cerrar documento" style="display: none;">
           <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor">
             <path fill-rule="evenodd" clip-rule="evenodd" d="M7.293 8L3.146 3.854a.5.5 0 1 1 .708-.708L8 7.293l4.146-4.147a.5.5 0 0 1 .708.708L8.707 8l4.147 4.146a.5.5 0 0 1-.708.708L8 8.707l-4.146 4.147a.5.5 0 0 1-.708-.708L7.293 8z"/>
@@ -49,23 +42,16 @@
         </button>
 
         <!-- Separador vertical discreto -->
-        <div class="header-divider"></div>
+        <div class="header-divider" id="fileHeaderDivider" style="display: none;"></div>
 
-        <!-- 4. Ruta del archivo estilo openFile (Breadcrumb interactivo con selector superpuesto) -->
+        <!-- 3. Ruta del archivo estilo openFile (c: › Users › cared › ... › </> index.html) -->
         <div class="breadcrumb-wrapper">
-          <div class="breadcrumb-display" id="breadcrumbDisplay" data-tooltip="Clic para seleccionar otro archivo">
+          <div class="breadcrumb-display" id="breadcrumbDisplay" data-tooltip="Ruta del archivo activo">
             <div id="breadcrumbContent" class="breadcrumb-inner-path">
-              <span class="path-filename">Seleccionar archivo del proyecto...</span>
+              <span class="path-filename">Ningún archivo abierto</span>
             </div>
             <span id="dirtyIndicator" class="dirty-dot" style="display: none;">●</span>
-            <span class="breadcrumb-caret">▾</span>
           </div>
-
-          <!-- Selector desplegable invisible superpuesto para clic nativo en cualquier punto -->
-          <label for="fileSelect" class="visually-hidden">Seleccionar archivo</label>
-          <select id="fileSelect" class="studio-select-overlay" title="Seleccionar archivo del proyecto">
-            <option value="" disabled selected>Cargando archivos del proyecto...</option>
-          </select>
         </div>
       </div>
 
@@ -88,76 +74,101 @@
           </svg>
           <span id="unsavedDot" class="unsaved-badge" style="display: none;"></span>
         </button>
+
+        <!-- A LA DERECHA DEL TODO: Botón de alternancia del Explorador de Archivos (icono ≡ de la imagen openFile) -->
+        <button id="btnToggleExplorer" class="action-btn active" data-tooltip="Explorador de archivos del proyecto">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M14 3.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1 0-1h11a.5.5 0 0 1 .5.5zm0 4.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1 0-1h11a.5.5 0 0 1 .5.5zm0 4.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1 0-1h11a.5.5 0 0 1 .5.5z"/>
+          </svg>
+        </button>
       </div>
     </header>
 
-    <!-- Contenido Principal -->
-    <main class="studio-main">
-      <!-- 0. Vista de Bienvenida / Sin Archivo Abierto -->
-      <section id="viewEmpty" class="view-panel empty-panel active">
-        <div class="empty-state">
-          <div class="empty-icon">📂</div>
-          <h2>Ningún documento abierto</h2>
-          <p>Selecciona un archivo del menú superior para ver el código o previsualizar su contenido.</p>
-        </div>
-      </section>
-
-      <!-- 1. Vista de Código estilo VS Code con resaltado en vivo -->
-      <section id="viewCode" class="view-panel">
-        <div class="vscode-editor-container">
-          <div id="lineNumbers" class="vscode-gutter" aria-hidden="true">1</div>
-          <div class="vscode-code-area">
-            <pre id="highlightPre" class="vscode-pre" aria-hidden="true"><code id="highlightCode" class="language-python"></code></pre>
-            <textarea id="codeEditor" class="vscode-textarea" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Selecciona un archivo para comenzar a editar..."></textarea>
+    <!-- Contenido Principal Dividido (Editor + Panel Lateral de Archivos a la derecha) -->
+    <div class="studio-workspace-area">
+      <!-- Área Central de Vistas (Editor, Vista Previa, PDF) -->
+      <main class="studio-main">
+        <!-- 0. Vista de Bienvenida / Sin Archivo Abierto -->
+        <section id="viewEmpty" class="view-panel empty-panel active">
+          <div class="empty-state">
+            <div class="empty-icon">📂</div>
+            <h2>Ningún documento abierto</h2>
+            <p>Selecciona un archivo desde el panel lateral derecho del Workspace para comenzar a editar o previsualizar.</p>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- 2. Vista Navegador (Live Preview para HTML) -->
-      <section id="viewPreview" class="view-panel">
-        <div class="preview-toolbar">
-          <span class="preview-url-badge" id="previewUrlLabel">🌐 Vista en vivo</span>
-          <button id="btnReloadPreview" class="action-btn" data-tooltip="Refrescar vista previa">
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
+        <!-- 1. Vista de Código estilo VS Code con resaltado en vivo -->
+        <section id="viewCode" class="view-panel">
+          <div class="vscode-editor-container">
+            <div id="lineNumbers" class="vscode-gutter" aria-hidden="true">1</div>
+            <div class="vscode-code-area">
+              <pre id="highlightPre" class="vscode-pre" aria-hidden="true"><code id="highlightCode" class="language-python"></code></pre>
+              <textarea id="codeEditor" class="vscode-textarea" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Selecciona un archivo para comenzar a editar..."></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Vista Navegador (Live Preview para HTML) -->
+        <section id="viewPreview" class="view-panel">
+          <div class="preview-toolbar">
+            <span class="preview-url-badge" id="previewUrlLabel">🌐 Vista en vivo</span>
+            <button id="btnReloadPreview" class="action-btn" data-tooltip="Refrescar vista previa">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
+                <path fill-rule="evenodd" clip-rule="evenodd" d="M13.451 8.5a5.5 5.5 0 1 1-1.3-3.664l1.242-1.243a.5.5 0 0 1 .854.354V7.5a.5.5 0 0 1-.5.5H10.25a.5.5 0 0 1-.354-.854l1.378-1.378a4.5 4.5 0 1 0 1.135 3.167.5.5 0 0 1 1 0 .5.5 0 0 1-.158.365z"/>
+              </svg>
+            </button>
+          </div>
+          <div class="preview-frame-container">
+            <iframe id="previewFrame" title="Vista previa en navegador" sandbox="allow-scripts allow-same-origin allow-forms allow-modals"></iframe>
+          </div>
+        </section>
+
+        <!-- 3. Vista de Archivos PDF con Visor Nativo PDF.js -->
+        <section id="viewPdf" class="view-panel">
+          <div class="pdf-viewer-wrapper">
+            <div class="pdf-toolbar">
+              <div class="pdf-nav">
+                <button id="pdfPrev" class="action-btn" data-tooltip="Página anterior">
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path fill-rule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z"/></svg>
+                </button>
+                <span class="pdf-page-info">Pág. <span id="pdfPageNum">1</span> de <span id="pdfPageCount">1</span></span>
+                <button id="pdfNext" class="action-btn" data-tooltip="Página siguiente">
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/></svg>
+                </button>
+              </div>
+              <div class="pdf-zoom">
+                <button id="pdfZoomOut" class="action-btn" data-tooltip="Alejar">
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path fill-rule="evenodd" d="M3.5 8a.5.5 0 0 1 .5-.5h8a.5.5 0 0 1 0 1H4a.5.5 0 0 1-.5-.5z"/></svg>
+                </button>
+                <span id="pdfZoomLevel" class="pdf-zoom-text">100%</span>
+                <button id="pdfZoomIn" class="action-btn" data-tooltip="Acercar">
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path fill-rule="evenodd" d="M8 3.5a.5.5 0 0 1 .5.5v3.5H12a.5.5 0 0 1 0 1H8.5V12a.5.5 0 0 1-1 0V8.5H4a.5.5 0 0 1 0-1h3.5V4a.5.5 0 0 1 .5-.5z"/></svg>
+                </button>
+                <button id="pdfFitWidth" class="action-btn text-action-btn" data-tooltip="Ajustar al ancho">Ajustar</button>
+              </div>
+            </div>
+            <div id="pdfCanvasContainer" class="pdf-canvas-container">
+              <canvas id="pdfCanvas"></canvas>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Panel Lateral Derecho de Archivos (Workspace Explorer idéntico a la imagen openFile) -->
+      <aside class="workspace-explorer-sidebar" id="workspaceExplorerSidebar">
+        <div class="explorer-header">
+          <span class="explorer-title" id="explorerTitle">Workspace ▾</span>
+          <button id="btnRefreshFiles" class="action-btn" data-tooltip="Actualizar lista de archivos">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor">
               <path fill-rule="evenodd" clip-rule="evenodd" d="M13.451 8.5a5.5 5.5 0 1 1-1.3-3.664l1.242-1.243a.5.5 0 0 1 .854.354V7.5a.5.5 0 0 1-.5.5H10.25a.5.5 0 0 1-.354-.854l1.378-1.378a4.5 4.5 0 1 0 1.135 3.167.5.5 0 0 1 1 0 .5.5 0 0 1-.158.365z"/>
             </svg>
           </button>
         </div>
-        <div class="preview-frame-container">
-          <iframe id="previewFrame" title="Vista previa en navegador" sandbox="allow-scripts allow-same-origin allow-forms allow-modals"></iframe>
+        <div class="explorer-file-list" id="explorerFileList">
+          <!-- Elementos de archivo generados dinámicamente con iconos oficiales -->
         </div>
-      </section>
-
-      <!-- 3. Vista de Archivos PDF con Visor Nativo PDF.js -->
-      <section id="viewPdf" class="view-panel">
-        <div class="pdf-viewer-wrapper">
-          <div class="pdf-toolbar">
-            <div class="pdf-nav">
-              <button id="pdfPrev" class="action-btn" data-tooltip="Página anterior">
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path fill-rule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z"/></svg>
-              </button>
-              <span class="pdf-page-info">Pág. <span id="pdfPageNum">1</span> de <span id="pdfPageCount">1</span></span>
-              <button id="pdfNext" class="action-btn" data-tooltip="Página siguiente">
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/></svg>
-              </button>
-            </div>
-            <div class="pdf-zoom">
-              <button id="pdfZoomOut" class="action-btn" data-tooltip="Alejar">
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path fill-rule="evenodd" d="M3.5 8a.5.5 0 0 1 .5-.5h8a.5.5 0 0 1 0 1H4a.5.5 0 0 1-.5-.5z"/></svg>
-              </button>
-              <span id="pdfZoomLevel" class="pdf-zoom-text">100%</span>
-              <button id="pdfZoomIn" class="action-btn" data-tooltip="Acercar">
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path fill-rule="evenodd" d="M8 3.5a.5.5 0 0 1 .5.5v3.5H12a.5.5 0 0 1 0 1H8.5V12a.5.5 0 0 1-1 0V8.5H4a.5.5 0 0 1 0-1h3.5V4a.5.5 0 0 1 .5-.5z"/></svg>
-              </button>
-              <button id="pdfFitWidth" class="action-btn text-action-btn" data-tooltip="Ajustar al ancho">Ajustar</button>
-            </div>
-          </div>
-          <div id="pdfCanvasContainer" class="pdf-canvas-container">
-            <canvas id="pdfCanvas"></canvas>
-          </div>
-        </div>
-      </section>
-    </main>
+      </aside>
+    </div>
 
     <!-- Barra de Estado Inferior -->
     <footer class="studio-footer">

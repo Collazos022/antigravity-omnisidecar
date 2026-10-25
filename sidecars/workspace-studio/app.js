@@ -4,9 +4,9 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   // Elementos DOM de cabecera
-  const fileSelect = document.getElementById('fileSelect');
   const btnRefreshFiles = document.getElementById('btnRefreshFiles');
   const btnCloseFile = document.getElementById('btnCloseFile');
+  const fileHeaderDivider = document.getElementById('fileHeaderDivider');
   const breadcrumbContent = document.getElementById('breadcrumbContent');
   const breadcrumbDisplay = document.getElementById('breadcrumbDisplay');
   const dirtyIndicator = document.getElementById('dirtyIndicator');
@@ -15,6 +15,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const toggleIconSlot = document.getElementById('toggleIconSlot');
   const btnSave = document.getElementById('btnSave');
   const unsavedDot = document.getElementById('unsavedDot');
+  const btnToggleExplorer = document.getElementById('btnToggleExplorer');
+
+  // Panel lateral de archivos (Workspace Explorer)
+  const workspaceExplorerSidebar = document.getElementById('workspaceExplorerSidebar');
+  const explorerTitle = document.getElementById('explorerTitle');
+  const explorerFileList = document.getElementById('explorerFileList');
 
   // Vistas principales
   const viewEmpty = document.getElementById('viewEmpty');
@@ -63,6 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let allFiles = [];
   let currentViewMode = 'empty'; // 'empty' | 'code' | 'preview' | 'pdf'
   let pendingFileToLoad = null;
+  let currentWorkspaceName = 'Workspace';
 
   // Estado PDF.js
   let pdfDoc = null;
@@ -103,7 +110,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return `
         <svg viewBox="0 0 16 16" width="14" height="14">
           <rect width="16" height="16" rx="2" fill="#f7df1e"/>
-          <path fill="#000" d="M4 11.5c.5.4 1.1.7 1.8.7 1 0 1.6-.5 1.6-1.5v-4.7H6v4.6c0 .4-.2.6-.6.6-.3 0-.6-.1-.8-.3l-.6.6zm4.9-.8c.5.3 1.1.6 1.8.6.9 0 1.5-.4 1.5-1.1 0-.7-.5-.9-1.3-1.3-1.1-.4-1.7-1-1.7-1.9 0-1.1.9-1.9 2.2-1.9.7 0 1.3.2 1.7.5l-.4.9c-.3-.3-.8-.4-1.3-.4-.7 0-1.2.4-1.2.9 0 .5.4.8 1.2 1.1 1.1.5 1.9 1 1.9 2 0 1.2-.9 2-2.5 2-.8 0-1.5-.3-2-.7l.5-.8z"/>
+          <path fill="#000" d="M4 11.5c.5.4 1.1.7 1.8.7 1 0 1.6-.5 1.6-1.5v-4.7H6v4.6c0 .4-.2.6-.6.6-.3 0-.6-.1-.8-.3l-.6.6zm4.9-.8c.5.3 1.1.6 1.8.6.9 0 1.5-.4 1.5-1.1 0-.7-.5-.9-1.3-1.3-1.1-.4-1.7-1.7-1.9 0-1.1.9-1.9 2.2-1.9.7 0 1.3.2 1.7.5l-.4.9c-.3-.3-.8-.4-1.3-.4-.7 0-1.2.4-1.2.9 0 .5.4.8 1.2 1.1 1.1.5 1.9 1 1.9 2 0 1.2-.9 2-2.5 2-.8 0-1.5-.3-2-.7l.5-.8z"/>
         </svg>
       `;
     }
@@ -145,7 +152,16 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
     }
 
-    // 8. Genérico / Texto
+    // 8. Imágenes (.png, .jpg, .svg)
+    if (e === '.png' || e === '.jpg' || e === '.svg') {
+      return `
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="#b39ddb">
+          <path fill-rule="evenodd" d="M14 2H2a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1zM2 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2H2zm11 11H3l3.5-4.5 2.5 3 2-2.5 2 4zm-7.5-6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/>
+        </svg>
+      `;
+    }
+
+    // 9. Genérico / Texto
     return `
       <svg viewBox="0 0 16 16" width="14" height="14" fill="#90a4ae">
         <path fill-rule="evenodd" d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5L14 4.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5h-2zM5 8h6v1H5V8zm0 2h6v1H5v-1z"/>
@@ -158,9 +174,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // ==========================================================
   function updateBreadcrumbRoute(fileItem) {
     if (!fileItem) {
-      breadcrumbContent.innerHTML = '<span class="path-filename">Seleccionar archivo del proyecto...</span>';
-      breadcrumbDisplay.setAttribute('data-tooltip', 'Clic para seleccionar archivo');
+      breadcrumbContent.innerHTML = '<span class="path-filename">Ningún archivo abierto</span>';
+      breadcrumbDisplay.setAttribute('data-tooltip', 'Ningún archivo abierto');
       dirtyIndicator.style.display = 'none';
+      btnCloseFile.style.display = 'none';
+      fileHeaderDivider.style.display = 'none';
       return;
     }
 
@@ -189,7 +207,46 @@ document.addEventListener('DOMContentLoaded', () => {
 
     breadcrumbContent.innerHTML = html;
     breadcrumbDisplay.setAttribute('data-tooltip', fullPath);
+    btnCloseFile.style.display = 'flex';
+    fileHeaderDivider.style.display = 'block';
   }
+
+  // ==========================================================
+  // RENDERIZADO DEL PANEL LATERAL DE ARCHIVOS (WORKSPACE EXPLORER)
+  // ==========================================================
+  function renderFileExplorer() {
+    explorerFileList.innerHTML = '';
+    if (allFiles.length === 0) {
+      explorerFileList.innerHTML = '<div style="padding: 10px; font-size: 11px; color: var(--text-muted);">No hay archivos en el proyecto</div>';
+      return;
+    }
+
+    allFiles.forEach(file => {
+      const item = document.createElement('div');
+      item.className = 'explorer-item';
+      if (currentFile && currentFile.fullPath === file.fullPath) {
+        item.classList.add('active');
+      }
+
+      const iconSvg = getFileIconSvg(file.ext);
+      item.innerHTML = `
+        <span class="explorer-item-icon">${iconSvg}</span>
+        <span class="explorer-item-name" title="${file.fullPath}">${file.name}</span>
+      `;
+
+      item.addEventListener('click', () => {
+        requestLoadFile(file);
+      });
+
+      explorerFileList.appendChild(item);
+    });
+  }
+
+  // Alternar visibilidad del panel lateral de archivos
+  btnToggleExplorer.addEventListener('click', () => {
+    const isCollapsed = workspaceExplorerSidebar.classList.toggle('collapsed');
+    btnToggleExplorer.classList.toggle('active', !isCollapsed);
+  });
 
   // Mapa de extensiones para Prism
   const PRISM_LANG_MAP = {
@@ -278,24 +335,19 @@ document.addEventListener('DOMContentLoaded', () => {
   // ==========================================================
   async function loadFiles() {
     try {
-      fileSelect.innerHTML = '<option value="" disabled selected>Cargando archivos del proyecto...</option>';
       const res = await fetch('/api/files');
       const data = await res.json();
       allFiles = data.files || [];
 
-      fileSelect.innerHTML = '';
-      if (allFiles.length === 0) {
-        fileSelect.innerHTML = '<option value="" disabled selected>No se encontraron archivos admitidos</option>';
-        closeDocument();
-        return;
+      if (data.workspace) {
+        const parts = data.workspace.replace(/\//g, '\\').split('\\').filter(Boolean);
+        if (parts.length > 0) {
+          currentWorkspaceName = parts[parts.length - 1];
+          explorerTitle.textContent = `${currentWorkspaceName} ▾`;
+        }
       }
 
-      const emptyOpt = document.createElement('option');
-      emptyOpt.value = '';
-      emptyOpt.textContent = '-- Seleccionar archivo del proyecto --';
-      fileSelect.appendChild(emptyOpt);
-
-      // Ordenar: HTML y PDF primero, luego CSS, JS, Python, etc.
+      // Ordenar: HTML primero, luego PDF, CSS, JS, Python, etc.
       allFiles.sort((a, b) => {
         const order = { '.html': 1, '.pdf': 2, '.css': 3, '.js': 4, '.py': 5 };
         const orderA = order[a.ext] || 99;
@@ -304,21 +356,14 @@ document.addEventListener('DOMContentLoaded', () => {
         return a.relPath.localeCompare(b.relPath);
       });
 
-      allFiles.forEach(file => {
-        const opt = document.createElement('option');
-        opt.value = file.fullPath;
-        opt.textContent = `${file.relPath}`;
-        fileSelect.appendChild(opt);
-      });
+      renderFileExplorer();
 
-      if (currentFile) {
-        fileSelect.value = currentFile.fullPath;
-      } else {
-        fileSelect.value = '';
+      // Si no hay archivo abierto pero hay archivos disponibles, abrir el primero
+      if (!currentFile && allFiles.length > 0) {
+        executeLoadFile(allFiles[0]);
       }
     } catch (err) {
       console.error('[Workspace Studio] Error al cargar lista de archivos:', err);
-      fileSelect.innerHTML = '<option value="" disabled selected>Error al cargar archivos</option>';
     }
   }
 
@@ -330,15 +375,14 @@ document.addEventListener('DOMContentLoaded', () => {
     codeEditor.value = '';
     highlightCode.textContent = '';
     lineNumbers.textContent = '1';
-    fileSelect.value = '';
     previewFrame.src = 'about:blank';
     pdfDoc = null;
 
-    btnCloseFile.style.display = 'none';
     btnToggleView.style.display = 'none';
     btnSave.style.display = 'none';
 
     updateBreadcrumbRoute(null);
+    renderFileExplorer();
     setMode('empty');
     updateStats();
   }
@@ -361,10 +405,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     currentFile = fileItem;
-    fileSelect.value = fileItem.fullPath;
-    btnCloseFile.style.display = 'flex';
     setDirty(false);
     updateBreadcrumbRoute(fileItem);
+    renderFileExplorer();
 
     const ext = (fileItem.ext || '').toLowerCase();
 
@@ -634,9 +677,6 @@ document.addEventListener('DOMContentLoaded', () => {
   modalBtnCancel.addEventListener('click', () => {
     confirmModal.style.display = 'none';
     pendingFileToLoad = null;
-    if (currentFile) {
-      fileSelect.value = currentFile.fullPath;
-    }
   });
 
   modalBtnDiscard.addEventListener('click', () => {
@@ -746,23 +786,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();
       saveCurrentFile();
-    }
-  });
-
-  fileSelect.addEventListener('change', () => {
-    const selectedPath = fileSelect.value;
-    if (!selectedPath) {
-      if (isDirty) {
-        pendingFileToLoad = null;
-        confirmModal.style.display = 'flex';
-      } else {
-        closeDocument();
-      }
-      return;
-    }
-    const item = allFiles.find(f => f.fullPath === selectedPath);
-    if (item) {
-      requestLoadFile(item);
     }
   });
 
