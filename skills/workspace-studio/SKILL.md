@@ -18,5 +18,5 @@ Permite:
 Para abrir Workspace Studio en el Auxiliary Pane, incluye el siguiente enlace tipo pill:
 
 ```markdown
-[📂 Abrir Workspace Studio](sidecar://workspace-studio/)
+[Workspace Studio](sidecar://workspace-studio/workspace-studio)
 ```

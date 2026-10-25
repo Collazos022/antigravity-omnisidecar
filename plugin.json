@@ -3,7 +3,10 @@
   "displayName": "Workspace Studio",
   "version": "1.0.0",
   "description": "Suite de edición de código HTML/CSS, vista previa en vivo y visor PDF integrado en Antigravity 2.0.",
-  "author": {
-    "name": "cared"
-  }
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Abrir Workspace Studio para editar archivos HTML y CSS",
+    "Visualizar documentos PDF y previsualizar cambios en vivo",
+    "Explorar archivos del proyecto y guardar ediciones con Ctrl+S"
+  ]
 }

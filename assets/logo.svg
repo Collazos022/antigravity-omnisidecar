@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="studioGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#8b5cf6" />
+    </linearGradient>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#262626" />
+      <stop offset="100%" stop-color="#191919" />
+    </linearGradient>
+  </defs>
+  <!-- Fondo redondeado con márgenes -->
+  <rect x="16" y="16" width="224" height="224" rx="48" fill="url(#bgGrad)" stroke="#3b82f6" stroke-width="4" stroke-opacity="0.3"/>
+  
+  <!-- Ventana / Editor -->
+  <rect x="44" y="52" width="168" height="152" rx="16" fill="#141414" stroke="#404040" stroke-width="2"/>
+  
+  <!-- Barra de título de la ventana -->
+  <line x1="44" y1="84" x2="212" y2="84" stroke="#2c2c2c" stroke-width="2"/>
+  <circle cx="64" cy="68" r="5" fill="#ef4444" />
+  <circle cx="80" cy="68" r="5" fill="#f59e0b" />
+  <circle cx="96" cy="68" r="5" fill="#10b981" />
+  
+  <!-- Símbolos de código </> -->
+  <path d="M 88 120 L 68 140 L 88 160" fill="none" stroke="url(#studioGrad)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 124 116 L 112 164" fill="none" stroke="#737373" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 148 120 L 168 140 L 148 160" fill="none" stroke="url(#studioGrad)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  
+  <!-- Indicador de previsualización en vivo -->
+  <circle cx="188" cy="180" r="6" fill="#10b981"/>
+</svg>

@@ -1,3 +1,5 @@
 const path = require('path');
-process.chdir(path.resolve(__dirname, '../..'));
-require('../../server.js');
+const rootServer = require('../../server.js');
+
+console.log('[Workspace Studio Sidecar] Iniciando proceso de sidecar embebido...');
+rootServer.startServer();

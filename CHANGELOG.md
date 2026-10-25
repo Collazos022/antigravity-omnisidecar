@@ -18,5 +18,9 @@ Todas las novedades notables de este proyecto están documentadas en este archiv
   - Apertura y navegación fluida de páginas, zoom e impresión.
 - **Tema dinámico adaptable**:
   - Sincronización automática con el modo de tema de Antigravity 2.0 y el sistema operativo (Dark `#191919` / Light `#FFFFFF`) sin configuración manual.
-- **Integración con Antigravity 2.0**:
-  - Manifiestos de Sidecar (`sidecar.json`) y Plugin (`plugin.json`) para ejecución nativa en el Auxiliary Pane.
+- **Integración nativa con Antigravity 2.0 y Protocolo Sidecar**:
+  - Soporte completo del ciclo de vida del proceso y puerto web dinámico (`ANTIGRAVITY_SIDECAR_WEB_PORT`).
+  - Generación automática y limpieza atómica de `server_info.json` para confirmación de disponibilidad inmediata (READY).
+  - Manifiesto `plugin.json` optimizado según las especificaciones del comando `/plugin` con sugerencias de prompts e icono vectorial `assets/logo.svg`.
+  - Servidor MCP integrado (`mcp_entry.js` y `mcp_config.json`) con la herramienta `open_workspace_studio`.
+  - Reglas de agentes (`rules/AGENTS.md`) y skill especializada (`skills/workspace-studio/SKILL.md`).

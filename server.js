@@ -1,9 +1,8 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const url = require('url');
+const os = require('os');
 
-const DEFAULT_PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 58900;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 // Extensiones de archivos admitidas para exploración
@@ -17,8 +16,15 @@ function getActiveWorkspace() {
   if (envWorkspace && fs.existsSync(envWorkspace)) {
     return path.resolve(envWorkspace);
   }
-  // Si estamos en un subdirectorio o ejecutando directamente
-  return path.resolve(process.cwd());
+  const current = path.resolve(process.cwd());
+  // Si cwd es la carpeta interna del plugin o sidecar, buscar el espacio de proyectos del usuario
+  if (current.includes('.gemini') || current.includes('plugins') || current.includes('sidecars')) {
+    const candidateFermi = path.join(os.homedir(), 'antigravity', 'mysterious-fermi');
+    if (fs.existsSync(candidateFermi)) return candidateFermi;
+    const candidateBase = path.join(os.homedir(), 'antigravity');
+    if (fs.existsSync(candidateBase)) return candidateBase;
+  }
+  return current;
 }
 
 // Escanear archivos en el workspace
@@ -78,7 +84,7 @@ const server = http.createServer((req, res) => {
   // Habilitar CORS para integración fluida en Auxiliary Pane
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
@@ -213,9 +219,6 @@ const server = http.createServer((req, res) => {
 
     try {
       let htmlContent = fs.readFileSync(resolved, 'utf8');
-      const baseDir = path.dirname(resolved);
-
-      // Inyectar script de auto-reload conectado a /api/live-status
       const reloadScript = `
         <script>
           (function() {
@@ -259,7 +262,6 @@ const server = http.createServer((req, res) => {
 
   fs.stat(filePath, (err, stats) => {
     if (err || !stats.isFile()) {
-      // Si no existe, servir index.html como fallback
       filePath = path.join(PUBLIC_DIR, 'index.html');
     }
     const ext = path.extname(filePath).toLowerCase();
@@ -270,22 +272,74 @@ const server = http.createServer((req, res) => {
   });
 });
 
-function startServer(port = DEFAULT_PORT) {
-  server.listen(port, '127.0.0.1', () => {
-    console.log(`[Workspace Studio] Servidor activo en http://127.0.0.1:${port}`);
+// Directorio para server_info.json del sidecar
+function getSidecarDataDir() {
+  if (process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR) {
+    return path.resolve(process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR);
+  }
+  return path.join(os.homedir(), '.gemini', 'antigravity', 'sidecar_data', 'workspace-studio', 'workspace-studio', 'data');
+}
+
+let activeServerInfoPath = null;
+
+function writeServerInfo(port) {
+  const dataDir = getSidecarDataDir();
+  try {
+    fs.mkdirSync(dataDir, { recursive: true });
+    const infoPath = path.join(dataDir, 'server_info.json');
+    const payload = {
+      host: '127.0.0.1',
+      port: port,
+      token: process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN || null,
+      pid: process.pid
+    };
+    fs.writeFileSync(infoPath, JSON.stringify(payload, null, 2), 'utf-8');
+    activeServerInfoPath = infoPath;
+    console.log(`[Workspace Studio] Sidecar listo. server_info.json escrito en: ${infoPath}`);
+    return infoPath;
+  } catch (err) {
+    console.warn(`[Workspace Studio] Advertencia al escribir server_info.json:`, err.message);
+    return null;
+  }
+}
+
+function cleanupServerInfo() {
+  if (activeServerInfoPath && fs.existsSync(activeServerInfoPath)) {
+    try {
+      fs.unlinkSync(activeServerInfoPath);
+      console.log(`[Workspace Studio] server_info.json eliminado al cerrar.`);
+    } catch (_) {}
+  }
+}
+
+process.once('SIGINT', () => { cleanupServerInfo(); process.exit(0); });
+process.once('SIGTERM', () => { cleanupServerInfo(); process.exit(0); });
+process.once('exit', () => cleanupServerInfo());
+
+function startServer(port = null) {
+  const sidecarPort = process.env.ANTIGRAVITY_SIDECAR_WEB_PORT ? parseInt(process.env.ANTIGRAVITY_SIDECAR_WEB_PORT, 10) : null;
+  const envPort = process.env.PORT ? parseInt(process.env.PORT, 10) : null;
+  const targetPort = port || sidecarPort || envPort || 58900;
+
+  server.listen(targetPort, '127.0.0.1', () => {
+    const actualPort = server.address().port;
+    console.log(`[Workspace Studio] Servidor activo en http://127.0.0.1:${actualPort}`);
     console.log(`[Workspace Studio] Espacio de trabajo activo: ${getActiveWorkspace()}`);
+    writeServerInfo(actualPort);
   }).on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
-      console.log(`[Workspace Studio] Puerto ${port} en uso, probando puerto ${port + 1}...`);
-      startServer(port + 1);
+      console.log(`[Workspace Studio] Puerto ${targetPort} en uso, probando puerto ${targetPort + 1}...`);
+      startServer(targetPort + 1);
     } else {
       console.error('[Workspace Studio] Error fatal al iniciar servidor:', err);
     }
   });
+
+  return server;
 }
 
 if (require.main === module) {
   startServer();
 }
 
-module.exports = { server, startServer, scanWorkspaceFiles };
+module.exports = { server, startServer, scanWorkspaceFiles, writeServerInfo, cleanupServerInfo };
