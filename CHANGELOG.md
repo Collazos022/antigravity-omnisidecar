@@ -2,6 +2,18 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.2.2] - 2026-10-25
+
+### 🐛 Correcciones y Mejoras de UX
+- **Integración Autónoma de Tipografías (Base64)**:
+  - Incrustación completa como URIs `data:font/...;base64` de **Codicons** (`codicon.ttf`) en `codicon.css` y de **Seti UI** (`seti.woff`) en `styles.css`.
+  - Eliminación total de fallos de renderizado de iconos (glifos `□`) causados por restricciones de Content Security Policy (CSP) o políticas de fuentes entre orígenes en el webview de Chromium.
+- **Resolución de Bloqueo de Visualización de Documentos**:
+  - Corrección de la cascada CSS en `.empty-panel`: se aplicó regla restrictiva para que el mensaje "Ningún documento abierto" solo se muestre con la clase `.active`, eliminando la superposición indebida sobre el editor CodeMirror 6 y las vistas previas.
+  - Inicialización garantizada de CodeMirror 6 al arranque de la aplicación.
+- **Navegación de Carpetas Inicial Cerrada (Explorador UX)**:
+  - Al iniciar Workspace Studio, únicamente la raíz del workspace permanece abierta; todas las carpetas y subcarpetas inician cerradas por defecto, permitiendo un despliegue progresivo a demanda del usuario.
+
 ## [v1.2.1] - 2026-10-25
 
 ### 🐛 Correcciones

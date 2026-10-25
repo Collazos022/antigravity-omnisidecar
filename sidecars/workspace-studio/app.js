@@ -1,5 +1,5 @@
 // ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.2.1
+// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.2.2
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -99,18 +99,22 @@ document.addEventListener('DOMContentLoaded', () => {
   // Inicializar CodeMirror 6
   function initCodeMirror() {
     if (!window.CodeMirror6 || cmView) return;
-    cmView = window.CodeMirror6.createEditor({
-      parent: cmEditorMount,
-      doc: '',
-      ext: '.txt',
-      onChange: (newDoc) => {
-        setDirty(newDoc !== originalContent);
-        updateStats();
-      },
-      onSave: () => {
-        saveCurrentFile();
-      }
-    });
+    try {
+      cmView = window.CodeMirror6.createEditor({
+        parent: cmEditorMount,
+        doc: '',
+        ext: '.txt',
+        onChange: (newDoc) => {
+          setDirty(newDoc !== originalContent);
+          updateStats();
+        },
+        onSave: () => {
+          saveCurrentFile();
+        }
+      });
+    } catch (err) {
+      console.error('[Workspace Studio] Error al inicializar CodeMirror 6:', err);
+    }
   }
 
   // Estado PDF.js
@@ -441,19 +445,10 @@ document.addEventListener('DOMContentLoaded', () => {
         explorerTitle.textContent = 'Workspace ▾';
       }
 
-      // Por defecto, expandir la raíz y las carpetas de primer y segundo nivel
+      // Por defecto, solo abrir la raíz del workspace (carpetas y subcarpetas inician cerradas)
       if (!defaultFoldersInitialized) {
+        expandedFolders.clear();
         expandedFolders.add(currentWorkspacePath);
-        workspaceTree.forEach(item => {
-          if (item.type === 'folder') {
-            expandedFolders.add(item.fullPath);
-            if (Array.isArray(item.children)) {
-              item.children.forEach(sub => {
-                if (sub.type === 'folder') expandedFolders.add(sub.fullPath);
-              });
-            }
-          }
-        });
         defaultFoldersInitialized = true;
       }
 
@@ -1079,5 +1074,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Inicialización limpia
+  initCodeMirror();
   loadFiles();
 });
