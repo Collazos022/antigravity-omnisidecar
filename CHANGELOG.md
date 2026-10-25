@@ -2,6 +2,19 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.3.1] - 2026-10-25
+
+### 🐛 Correcciones Críticas de Edición y Persistencia en PDFs
+- **Persistencia y Re-edición Continua de Textos Guardados**:
+  - Eliminación del vaciado destructivo de anotaciones (`annotationsByPage`) al guardar. Las cajas de texto, rectángulos y formas se mantienen activas e interactivas en pantalla tras guardar.
+  - Incrustación de metadatos `WORKSPACE_STUDIO_META` en el campo `Subject` del documento PDF. Al reabrir cualquier PDF previamente editado con Workspace Studio, todos los elementos se recuperan automáticamente como objetos seleccionables y editables con doble clic.
+  - Soporte de reescritura limpia mediante borrado selectivo (*whiteout mask*): al modificar un texto guardado o mover una caja de lugar, la posición anterior se blanquea de forma transparente en el flujo vectorial para evitar superposiciones o texto doble.
+- **Corrección de Desfase y Desalineación Geométrica (Offset)**:
+  - Eliminación de la regla restrictiva `max-width: 100%` en `#pdfCanvas`, garantizando correspondencia pixel a pixel (1:1) entre el búfer del canvas, el envoltorio y la capa de anotación independientemente del ancho del panel auxiliar.
+  - Normalización de la tipografía DOM (`line-height: 1; padding: 0; margin: 0; display: block;`) y cálculo matemático exacto de la línea base vectorial de fuentes TrueType/Type1 en `pdf-lib` (`textY = pageH - ann.y - (0.75 * fontSize)`).
+- **Manejo Resiliente de Renderizado en `PDF.js`**:
+  - Cancelación ordenada de tareas de renderizado concurrentes (`RenderTask.cancel()`) para erradicar fallos `Cannot draw on canvas while another render is in progress` al guardar o cambiar de zoom.
+
 ## [v1.3.0] - 2026-10-25
 
 ### ✨ Suite Integral de Edición Interactiva de Documentos PDF

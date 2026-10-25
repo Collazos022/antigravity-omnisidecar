@@ -1,5 +1,5 @@
 // ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.0
+// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.1
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -115,6 +115,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentPagePdfHeight = 792;
   let currentPdfTool = 'select'; // 'select' | 'text' | 'whiteout' | 'rect' | 'highlight' | 'sign'
   let annotationsByPage = {}; // { [pageNum]: Array<Annotation> }
+  let deletedBoxesByPage = {}; // { [pageNum]: Array<Box> }
+  let currentRenderTask = null;
   let selectedAnnotation = null;
   let isDrawingPdfBox = false;
   let drawBoxStart = { x: 0, y: 0 };
@@ -493,7 +495,12 @@ document.addEventListener('DOMContentLoaded', () => {
     pdfDoc = null;
     pdfRawBytes = null;
     annotationsByPage = {};
+    deletedBoxesByPage = {};
     selectedAnnotation = null;
+    if (currentRenderTask) {
+      try { currentRenderTask.cancel(); } catch (_) {}
+      currentRenderTask = null;
+    }
     if (pdfAnnotationLayer) pdfAnnotationLayer.innerHTML = '';
 
     btnToggleView.style.display = 'none';
@@ -804,8 +811,26 @@ document.addEventListener('DOMContentLoaded', () => {
       pdfRawBytes = await res.arrayBuffer();
 
       annotationsByPage = {};
+      deletedBoxesByPage = {};
       selectedAnnotation = null;
       setPdfTool('select');
+
+      // Recuperar metadatos de anotaciones editables previas si existen en el PDF
+      if (window.PDFLib) {
+        try {
+          const metaDoc = await PDFLib.PDFDocument.load(pdfRawBytes);
+          const subj = metaDoc.getSubject();
+          if (subj && subj.startsWith('WORKSPACE_STUDIO_META:')) {
+            const rawJson = subj.slice('WORKSPACE_STUDIO_META:'.length);
+            annotationsByPage = JSON.parse(rawJson) || {};
+          }
+        } catch (_) {}
+      }
+
+      if (currentRenderTask) {
+        try { currentRenderTask.cancel(); } catch (_) {}
+        currentRenderTask = null;
+      }
 
       const loadingTask = pdfjsLib.getDocument({
         data: new Uint8Array(pdfRawBytes.slice(0)),
@@ -827,10 +852,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function renderPdfPage(pageNumber) {
-    if (!pdfDoc || isRenderingPdf) return;
-    isRenderingPdf = true;
+    if (!pdfDoc) return;
+    if (currentRenderTask) {
+      try { currentRenderTask.cancel(); } catch (_) {}
+      currentRenderTask = null;
+    }
 
     try {
+      isRenderingPdf = true;
       const page = await pdfDoc.getPage(pageNumber);
       const viewport = page.getViewport({ scale: pdfScale });
 
@@ -841,6 +870,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const context = pdfCanvas.getContext('2d');
       pdfCanvas.height = viewport.height;
       pdfCanvas.width = viewport.width;
+      pdfCanvas.style.width = `${viewport.width}px`;
+      pdfCanvas.style.height = `${viewport.height}px`;
 
       pdfCanvasWrapper.style.width = `${viewport.width}px`;
       pdfCanvasWrapper.style.height = `${viewport.height}px`;
@@ -852,7 +883,8 @@ document.addEventListener('DOMContentLoaded', () => {
         viewport: viewport
       };
 
-      await page.render(renderContext).promise;
+      currentRenderTask = page.render(renderContext);
+      await currentRenderTask.promise;
 
       currentPdfPage = pageNumber;
       pdfPageNum.textContent = pageNumber;
@@ -862,8 +894,12 @@ document.addEventListener('DOMContentLoaded', () => {
       renderPdfAnnotations();
       updateStats();
     } catch (err) {
+      if (err && err.name === 'RenderingCancelledException') {
+        return;
+      }
       console.error('[Workspace Studio] Error en render de página:', err);
     } finally {
+      currentRenderTask = null;
       isRenderingPdf = false;
     }
   }
@@ -964,9 +1000,13 @@ document.addEventListener('DOMContentLoaded', () => {
         textEl.addEventListener('blur', () => {
           textEl.contentEditable = 'false';
           itemEl.classList.remove('editing');
-          if (ann.text !== textEl.textContent) {
-            ann.text = textEl.textContent;
+          const newText = textEl.textContent || '';
+          if (ann.text !== newText) {
+            ann.text = newText;
+            const approxW = Math.max(30, (newText.length + 1) * ((ann.fontSize || 12) * 0.65));
+            ann.width = Math.max(ann.width, approxW);
             setDirty(true);
+            renderPdfAnnotations();
           }
         });
 
@@ -1282,6 +1322,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const list = annotationsByPage[currentPdfPage] || [];
     const idx = list.indexOf(selectedAnnotation);
     if (idx !== -1) {
+      if (selectedAnnotation._savedBox) {
+        if (!deletedBoxesByPage[currentPdfPage]) deletedBoxesByPage[currentPdfPage] = [];
+        deletedBoxesByPage[currentPdfPage].push(selectedAnnotation._savedBox);
+      }
       list.splice(idx, 1);
       selectedAnnotation = null;
       setDirty(true);
@@ -1436,9 +1480,9 @@ document.addEventListener('DOMContentLoaded', () => {
     saveStatusIndicator.textContent = 'Compilando y guardando PDF...';
 
     try {
-      const pdfDoc = await PDFLib.PDFDocument.load(pdfRawBytes);
-      const pages = pdfDoc.getPages();
-      const helvetica = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
+      const pdfLibDoc = await PDFLib.PDFDocument.load(pdfRawBytes);
+      const pages = pdfLibDoc.getPages();
+      const helvetica = await pdfLibDoc.embedFont(PDFLib.StandardFonts.Helvetica);
 
       function hexToRgb01(hex) {
         hex = (hex || '#000000').replace('#', '');
@@ -1451,6 +1495,24 @@ document.addEventListener('DOMContentLoaded', () => {
         };
       }
 
+      // 1. Borrar con whiteout cualquier caja eliminada desde el último guardado
+      for (const [pageNumStr, boxes] of Object.entries(deletedBoxesByPage)) {
+        const pageIdx = parseInt(pageNumStr, 10) - 1;
+        if (pageIdx < 0 || pageIdx >= pages.length) continue;
+        const page = pages[pageIdx];
+        for (const box of boxes) {
+          page.drawRectangle({
+            x: box.x,
+            y: box.y,
+            width: box.width,
+            height: box.height,
+            color: PDFLib.rgb(1, 1, 1)
+          });
+        }
+      }
+      deletedBoxesByPage = {};
+
+      // 2. Aplicar todas las anotaciones activas
       for (const [pageNumStr, list] of Object.entries(annotationsByPage)) {
         const pageIdx = parseInt(pageNumStr, 10) - 1;
         if (pageIdx < 0 || pageIdx >= pages.length) continue;
@@ -1462,6 +1524,17 @@ document.addEventListener('DOMContentLoaded', () => {
           const pdfY = pageH - ann.y - ann.height;
           const pdfW = ann.width;
           const pdfH = ann.height;
+
+          // Si el elemento se movió de una posición guardada anterior, tapar posición vieja
+          if (ann._savedBox && (ann._savedBox.x !== pdfX || ann._savedBox.y !== pdfY || ann._savedBox.width !== pdfW || ann._savedBox.height !== pdfH)) {
+            page.drawRectangle({
+              x: ann._savedBox.x,
+              y: ann._savedBox.y,
+              width: ann._savedBox.width,
+              height: ann._savedBox.height,
+              color: PDFLib.rgb(1, 1, 1)
+            });
+          }
 
           if (ann.type === 'whiteout') {
             page.drawRectangle({
@@ -1494,7 +1567,18 @@ document.addEventListener('DOMContentLoaded', () => {
           } else if (ann.type === 'text') {
             const fontSize = ann.fontSize || 12;
             const c = hexToRgb01(ann.color || '#000000');
-            const textY = pageH - ann.y - fontSize;
+
+            // Whiteout base debajo del texto para que no se superponga texto previo si se editó
+            page.drawRectangle({
+              x: pdfX,
+              y: pdfY,
+              width: pdfW,
+              height: pdfH,
+              color: PDFLib.rgb(1, 1, 1)
+            });
+
+            // Fórmula exacta de línea base en Helvetica (0.75 * fontSize de distancia al tope del cuadro)
+            const textY = pageH - ann.y - (0.75 * fontSize);
             page.drawText(ann.text || '', {
               x: pdfX,
               y: textY,
@@ -1506,7 +1590,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const base64Data = ann.dataUrl.split(',')[1];
             const imgBytes = Uint8Array.from(atob(base64Data), ch => ch.charCodeAt(0));
             const isJpg = ann.imgType === 'jpeg' || ann.imgType === 'jpg';
-            const embedded = isJpg ? await pdfDoc.embedJpg(imgBytes) : await pdfDoc.embedPng(imgBytes);
+            const embedded = isJpg ? await pdfLibDoc.embedJpg(imgBytes) : await pdfLibDoc.embedPng(imgBytes);
             page.drawImage(embedded, {
               x: pdfX,
               y: pdfY,
@@ -1514,10 +1598,16 @@ document.addEventListener('DOMContentLoaded', () => {
               height: pdfH
             });
           }
+
+          // Guardar registro de la caja consolidada
+          ann._savedBox = { x: pdfX, y: pdfY, width: pdfW, height: pdfH };
         }
       }
 
-      const savedBytes = await pdfDoc.save();
+      // Incrustar metadatos en el Subject del PDF para persistencia editable completa
+      pdfLibDoc.setSubject('WORKSPACE_STUDIO_META:' + JSON.stringify(annotationsByPage));
+
+      const savedBytes = await pdfLibDoc.save();
 
       let binaryStr = '';
       const chunkSize = 8192;
@@ -1540,15 +1630,19 @@ document.addEventListener('DOMContentLoaded', () => {
         throw new Error(data.error || 'Error al guardar PDF');
       }
 
-      pdfRawBytes = savedBytes.buffer;
-      annotationsByPage = {};
-      selectedAnnotation = null;
+      pdfRawBytes = savedBytes.buffer.slice(savedBytes.byteOffset, savedBytes.byteOffset + savedBytes.byteLength);
+
       setDirty(false);
       saveStatusIndicator.textContent = '✓ Guardado con éxito';
       saveStatusIndicator.className = 'status-clean';
       showToast('✓ PDF guardado con éxito');
 
-      // Recargar en pdfjsLib
+      // Recargar en pdfjsLib manteniendo elementos interactivos en pantalla
+      if (currentRenderTask) {
+        try { currentRenderTask.cancel(); } catch (_) {}
+        currentRenderTask = null;
+      }
+
       const loadingTask = pdfjsLib.getDocument({
         data: new Uint8Array(pdfRawBytes.slice(0)),
         cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',

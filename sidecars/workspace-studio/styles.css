@@ -1,5 +1,5 @@
 /* ==========================================================
-   WORKSPACE STUDIO - TEMA MODERNO & ESTILO ANTIGRAVITY v1.2.3
+   WORKSPACE STUDIO - TEMA MODERNO & ESTILO ANTIGRAVITY v1.3.1
    ========================================================== */
 
 @font-face {
@@ -1011,7 +1011,6 @@ body, html {
 #pdfCanvas {
   display: block;
   background-color: #ffffff;
-  max-width: 100%;
 }
 
 .pdf-annotation-layer {
@@ -1036,13 +1035,11 @@ body, html {
   box-sizing: border-box;
   cursor: move;
   user-select: none;
-  display: flex;
-  align-items: center;
 }
 
 .pdf-annotation-item.type-whiteout {
   background-color: #ffffff;
-  outline: 1px dashed rgba(0, 0, 0, 0.2);
+  outline: 1px dashed rgba(0, 0, 0, 0.25);
 }
 
 .pdf-annotation-item.type-rect {
@@ -1064,22 +1061,34 @@ body, html {
 
 .pdf-annotation-item.type-text {
   font-family: Helvetica, Arial, sans-serif;
-  overflow: hidden;
-  line-height: 1.2;
+  overflow: visible;
+  line-height: 1;
+  background-color: rgba(255, 255, 255, 0.96);
+  border: 1px dashed rgba(0, 122, 204, 0.35);
+  border-radius: 2px;
+}
+
+.pdf-annotation-item.type-text.selected {
+  border-color: #007acc;
+  outline: none !important;
 }
 
 .pdf-annotation-item.type-text .text-content {
   width: 100%;
   height: 100%;
   outline: none;
-  white-space: pre-wrap;
-  word-break: break-word;
-  padding: 1px 2px;
+  white-space: pre;
+  padding: 0;
+  margin: 0;
+  line-height: 1;
+  box-sizing: border-box;
 }
 
 .pdf-annotation-item.type-text.editing {
   cursor: text;
   user-select: text;
+  background-color: #ffffff;
+  border-color: #007acc;
 }
 
 /* Selección y tiradores (handles) */

@@ -1,6 +1,6 @@
-# 💻 Workspace Studio v1.3.0
+# 💻 Workspace Studio v1.3.1
 
-[![Version](https://img.shields.io/badge/version-v1.3.0-blue.svg)](https://semver.org)
+[![Version](https://img.shields.io/badge/version-v1.3.1-blue.svg)](https://semver.org)
 [![Platform](https://img.shields.io/badge/platform-Antigravity%202.0-orange.svg)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
