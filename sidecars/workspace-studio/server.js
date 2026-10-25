@@ -3,7 +3,22 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const PUBLIC_DIR = path.join(__dirname, 'public');
+function resolvePublicDir() {
+  const candidates = [
+    path.join(__dirname, 'public'),
+    __dirname,
+    path.join(__dirname, '..', '..', 'public'),
+    path.join(__dirname, '..', 'public')
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'index.html'))) {
+      return dir;
+    }
+  }
+  return __dirname;
+}
+
+const PUBLIC_DIR = resolvePublicDir();
 
 // Extensiones de archivos admitidas para exploración
 const SUPPORTED_TEXT_EXTS = new Set(['.html', '.htm', '.css', '.js', '.json', '.md', '.txt', '.svg', '.py', '.yml', '.yaml', '.sh', '.xml', '.ini', '.p12', '.cert', '.key', '.gitignore']);
@@ -349,8 +364,22 @@ const server = http.createServer((req, res) => {
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
+    if (!fs.existsSync(filePath)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('File not found: ' + pathname);
+      return;
+    }
+
     res.writeHead(200, { 'Content-Type': contentType });
-    fs.createReadStream(filePath).pipe(res);
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', (streamErr) => {
+      console.error('[Workspace Studio] Error de lectura en flujo:', streamErr);
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      }
+      res.end('Error al leer el archivo: ' + streamErr.message);
+    });
+    stream.pipe(res);
   });
 });
 

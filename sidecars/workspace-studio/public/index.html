@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workspace Studio v1.2.1</title>
+  <link rel="stylesheet" href="codicon.css">
+  <link rel="stylesheet" href="styles.css">
+  <script src="codemirror.bundle.js"></script>
+  <script src="marked.min.js"></script>
+  <script src="tableEditor.js"></script>
+  <script src="pdf.min.js"></script>
+</head>
+<body>
+  <div class="studio-container">
+    <!-- Barra Superior de Herramientas Estilo Antigravity / openFile -->
+    <header class="studio-header">
+      <div class="header-left">
+        <!-- 1. Logotipo oficial de Workspace Studio solo (tooltip con nombre y versión) -->
+        <div class="brand-container action-btn" id="brandLogoBtn" data-tooltip="Workspace Studio v1.2.1">
+          <svg class="brand-logo" viewBox="0 0 256 256" width="18" height="18" aria-hidden="true">
+            <defs>
+              <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#3b82f6" />
+                <stop offset="100%" stop-color="#8b5cf6" />
+              </linearGradient>
+            </defs>
+            <rect x="16" y="16" width="224" height="224" rx="48" fill="#191919" stroke="#3b82f6" stroke-width="6"/>
+            <rect x="44" y="52" width="168" height="152" rx="16" fill="#141414" stroke="#404040" stroke-width="3"/>
+            <line x1="44" y1="84" x2="212" y2="84" stroke="#2c2c2c" stroke-width="2"/>
+            <circle cx="64" cy="68" r="6" fill="#ef4444" />
+            <circle cx="82" cy="68" r="6" fill="#f59e0b" />
+            <circle cx="100" cy="68" r="6" fill="#10b981" />
+            <path d="M 88 120 L 68 140 L 88 160" fill="none" stroke="url(#logoGrad)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M 124 116 L 112 164" fill="none" stroke="#737373" stroke-width="6" stroke-linecap="round"/>
+            <path d="M 148 120 L 168 140 L 148 160" fill="none" stroke="url(#logoGrad)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- 2. Botón de Cerrar documento actual junto al logo -->
+        <button id="btnCloseFile" class="action-btn" data-tooltip="Cerrar documento" style="display: none;">
+          <i class="codicon codicon-close"></i>
+        </button>
+
+        <!-- Separador vertical discreto -->
+        <div class="header-divider" id="fileHeaderDivider" style="display: none;"></div>
+
+        <!-- 3. Nombre del documento activo con icono Seti (limpio, sin la ruta larga previa) -->
+        <div class="breadcrumb-wrapper">
+          <div class="breadcrumb-display" id="breadcrumbDisplay" data-tooltip="Ningún archivo abierto">
+            <div id="breadcrumbContent" class="breadcrumb-inner-path">
+              <span class="path-filename">Ningún archivo abierto</span>
+            </div>
+            <span id="dirtyIndicator" class="dirty-dot" style="display: none;">●</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Acciones de barra superior (Botones horizontales individuales estilo openFile sin reborde) -->
+      <div class="header-right">
+        <!-- 1. Buscar en documento (Search) -->
+        <button id="btnSearch" class="action-btn" data-tooltip="Buscar (Ctrl+F)" style="display: none;">
+          <i class="codicon codicon-search"></i>
+        </button>
+
+        <!-- 2. Copiar Contenido (Copy Content) -->
+        <button id="btnCopyContent" class="action-btn" data-tooltip="Copiar contenido" style="display: none;">
+          <i class="codicon codicon-copy"></i>
+        </button>
+
+        <!-- 3. Copiar Ruta (Copy Path) -->
+        <button id="btnCopyPath" class="action-btn" data-tooltip="Copiar ruta" style="display: none;">
+          <i class="codicon codicon-link"></i>
+        </button>
+
+        <!-- 4. Descargar Archivo (Download File) -->
+        <button id="btnDownload" class="action-btn" data-tooltip="Descargar archivo" style="display: none;">
+          <i class="codicon codicon-desktop-download"></i>
+        </button>
+
+        <!-- 5. Mostrar en el Explorador de Windows (Show in File Explorer) -->
+        <button id="btnShowInExplorer" class="action-btn" data-tooltip="Mostrar en el Explorador de archivos" style="display: none;">
+          <i class="codicon codicon-folder-opened"></i>
+        </button>
+
+        <!-- 6. Formatear Tabla Markdown (Estilo Inkdrop) -->
+        <button id="btnFormatTable" class="action-btn" data-tooltip="Formatear tabla Markdown (Ctrl+Shift+T)" style="display: none;">
+          <i class="codicon codicon-table"></i>
+        </button>
+
+        <!-- Separador discreto antes de vista y guardado -->
+        <div class="header-divider action-sub-divider" id="actionSubDivider" style="display: none;"></div>
+
+        <!-- 7. Botón de alternancia de vista web o vista previa Markdown -->
+        <button id="btnToggleView" class="action-btn" data-tooltip="Vista previa" style="display: none;">
+          <span id="toggleIconSlot">
+            <i class="codicon codicon-browser"></i>
+          </span>
+        </button>
+
+        <!-- 8. Botón de Guardar cambios -->
+        <button id="btnSave" class="action-btn" data-tooltip="Guardar cambios (Ctrl+S)">
+          <i class="codicon codicon-save"></i>
+          <span id="unsavedDot" class="unsaved-badge" style="display: none;"></span>
+        </button>
+
+        <!-- 9. A LA DERECHA DEL TODO: Botón de alternancia del Explorador de Archivos (icono ≡ de la imagen openFile) -->
+        <button id="btnToggleExplorer" class="action-btn active" data-tooltip="Explorador de archivos del proyecto">
+          <i class="codicon codicon-menu"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Contenido Principal Dividido (Editor + Panel Lateral de Archivos a la derecha) -->
+    <div class="studio-workspace-area">
+      <!-- Área Central de Vistas (Editor, Vista Previa HTML, Vista Previa Markdown, PDF) -->
+      <main class="studio-main">
+        <!-- 0. Vista de Bienvenida / Sin Archivo Abierto -->
+        <section id="viewEmpty" class="view-panel empty-panel active">
+          <div class="empty-state">
+            <div class="empty-icon">📂</div>
+            <h2>Ningún documento abierto</h2>
+            <p>Selecciona un archivo desde el panel lateral derecho del Workspace para comenzar a editar o previsualizar.</p>
+          </div>
+        </section>
+
+        <!-- 1. Editor Avanzado CodeMirror 6 (con Code Folding y Syntax Highlighting) -->
+        <section id="viewCode" class="view-panel">
+          <div class="cm-editor-container">
+            <!-- Barra Flotante de Búsqueda (Ctrl+F) -->
+            <div id="editorSearchBox" class="editor-search-box" style="display: none;">
+              <div class="search-input-wrap">
+                <i class="codicon codicon-search search-lens"></i>
+                <input type="text" id="searchInput" placeholder="Buscar texto... (Enter / Esc)" autocomplete="off">
+                <span id="searchMatchesCount" class="search-matches">0/0</span>
+              </div>
+              <button id="btnSearchPrev" class="action-btn" data-tooltip="Anterior (Shift+Enter)">
+                <i class="codicon codicon-arrow-up"></i>
+              </button>
+              <button id="btnSearchNext" class="action-btn" data-tooltip="Siguiente (Enter)">
+                <i class="codicon codicon-arrow-down"></i>
+              </button>
+              <button id="btnCloseSearch" class="action-btn" data-tooltip="Cerrar (Esc)">
+                <i class="codicon codicon-close"></i>
+              </button>
+            </div>
+
+            <!-- Contenedor donde se monta la instancia de CodeMirror 6 -->
+            <div id="cmEditorMount" class="cm-editor-mount"></div>
+          </div>
+        </section>
+
+        <!-- 2. Vista Navegador (Live Preview para HTML) -->
+        <section id="viewPreview" class="view-panel">
+          <div class="preview-toolbar">
+            <span class="preview-url-badge" id="previewUrlLabel">🌐 Vista en vivo</span>
+            <button id="btnReloadPreview" class="action-btn" data-tooltip="Refrescar vista previa">
+              <i class="codicon codicon-refresh"></i>
+            </button>
+          </div>
+          <div class="preview-frame-container">
+            <iframe id="previewFrame" title="Vista previa en navegador" sandbox="allow-scripts allow-same-origin allow-forms allow-modals"></iframe>
+          </div>
+        </section>
+
+        <!-- 3. Vista de Previsualización Markdown (Renderizado GFM) -->
+        <section id="viewMarkdownPreview" class="view-panel">
+          <div class="markdown-preview-container">
+            <div class="preview-toolbar markdown-toolbar">
+              <span class="preview-url-badge" id="mdPreviewLabel">📄 Vista previa Markdown</span>
+              <button id="btnReloadMdPreview" class="action-btn" data-tooltip="Refrescar vista previa">
+                <i class="codicon codicon-refresh"></i>
+              </button>
+            </div>
+            <div class="markdown-scroll-area">
+              <article id="markdownPreviewBody" class="markdown-body"></article>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Vista de Archivos PDF con Visor Nativo PDF.js -->
+        <section id="viewPdf" class="view-panel">
+          <div class="pdf-viewer-wrapper">
+            <div class="pdf-toolbar">
+              <div class="pdf-nav">
+                <button id="pdfPrev" class="action-btn" data-tooltip="Página anterior">
+                  <i class="codicon codicon-chevron-left"></i>
+                </button>
+                <span class="pdf-page-info">Pág. <span id="pdfPageNum">1</span> de <span id="pdfPageCount">1</span></span>
+                <button id="pdfNext" class="action-btn" data-tooltip="Página siguiente">
+                  <i class="codicon codicon-chevron-right"></i>
+                </button>
+              </div>
+              <div class="pdf-zoom">
+                <button id="pdfZoomOut" class="action-btn" data-tooltip="Alejar">
+                  <i class="codicon codicon-zoom-out"></i>
+                </button>
+                <span id="pdfZoomLevel" class="pdf-zoom-text">100%</span>
+                <button id="pdfZoomIn" class="action-btn" data-tooltip="Acercar">
+                  <i class="codicon codicon-zoom-in"></i>
+                </button>
+                <button id="pdfFitWidth" class="action-btn text-action-btn" data-tooltip="Ajustar al ancho">Ajustar</button>
+              </div>
+            </div>
+            <div id="pdfCanvasContainer" class="pdf-canvas-container">
+              <canvas id="pdfCanvas"></canvas>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Panel Lateral Derecho de Archivos (Workspace Explorer idéntico a la imagen openFile) -->
+      <aside class="workspace-explorer-sidebar" id="workspaceExplorerSidebar">
+        <div class="explorer-header">
+          <span class="explorer-title" id="explorerTitle">Workspace ▾</span>
+          <button id="btnRefreshFiles" class="action-btn" data-tooltip="Actualizar lista de archivos">
+            <i class="codicon codicon-refresh"></i>
+          </button>
+        </div>
+        <div class="explorer-file-list" id="explorerFileList">
+          <!-- Elementos de archivo generados dinámicamente con iconos oficiales -->
+        </div>
+      </aside>
+    </div>
+
+    <!-- Barra de Estado Inferior -->
+    <footer class="studio-footer">
+      <div class="footer-left">
+        <span id="saveStatusIndicator" class="status-clean">✓ Sincronizado</span>
+      </div>
+      <div class="footer-right">
+        <span id="editorStatsLabel">Sin documento activo</span>
+        <span class="footer-sep">•</span>
+        <span id="themeIndicator">Tema: Sistema</span>
+      </div>
+    </footer>
+
+    <!-- Notificación Toast Flotante -->
+    <div id="studioToast" class="studio-toast" style="display: none;"></div>
+
+    <!-- Diálogo Modal Integrado de Confirmación (Descartar / Guardar cambios) -->
+    <div id="confirmModal" class="modal-backdrop" style="display: none;">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span class="modal-icon">⚠️</span>
+          <span class="modal-title">Modificaciones sin guardar</span>
+        </div>
+        <div class="modal-body">
+          <p id="modalMessage">El documento tiene cambios pendientes. ¿Deseas guardar las modificaciones antes de continuar?</p>
+        </div>
+        <div class="modal-footer">
+          <button id="modalBtnCancel" class="modal-btn secondary">Cancelar</button>
+          <button id="modalBtnDiscard" class="modal-btn danger">Descartar cambios</button>
+          <button id="modalBtnSave" class="modal-btn primary">Guardar y continuar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

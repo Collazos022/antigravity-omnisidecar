@@ -2,6 +2,16 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.2.1] - 2026-10-25
+
+### 🐛 Correcciones
+- **Resolución dinámica y resiliente de directorio estático (`PUBLIC_DIR`)**:
+  - Implementación de `resolvePublicDir()` en `server.js` para buscar de forma polimórfica los recursos web (`index.html`, bundles y hojas de estilo) tanto si el proceso se ejecuta desde la raíz del proyecto como desde el entorno aislado de sidecars (`sidecars/workspace-studio/`).
+  - Duplicación y garantía de presencia de los recursos estáticos en `sidecars/workspace-studio/public/` y en la raíz del sidecar.
+- **Manejo seguro de flujos de lectura (*Stream Error Handling*)**:
+  - Captura controlada de eventos de error en `fs.createReadStream` para prevenir caídas catastróficas del proceso Node (`exit status 1`) por peticiones de archivos inexistentes o transitorios.
+  - Retorno HTTP 404/500 graceful con encabezados limpios.
+
 ## [v1.2.0] - 2026-10-25
 
 ### ✨ Novedades

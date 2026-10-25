@@ -1,5 +1,5 @@
 // ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.2.0
+// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.2.1
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
