@@ -6,6 +6,7 @@
   <title>Workspace Studio v1.0.0</title>
   <link rel="stylesheet" href="styles.css">
   <script src="prism.min.js"></script>
+  <script src="pdf.min.js"></script>
 </head>
 <body>
   <div class="studio-container">
@@ -31,7 +32,7 @@
             <path d="M 124 116 L 112 164" fill="none" stroke="#737373" stroke-width="6" stroke-linecap="round"/>
             <path d="M 148 120 L 168 140 L 148 160" fill="none" stroke="url(#logoGrad)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          <span class="app-brand">Workspace Studio <span class="version-tag">v1.0.0</span></span>
+          <span class="app-brand">Workspace Studio</span>
         </div>
 
         <!-- Selector desplegable de documentos del proyecto -->
@@ -45,12 +46,18 @@
               <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
             </svg>
           </button>
+          <button id="btnCloseFile" class="icon-btn" title="Cerrar documento actual" style="display: none;">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
         </div>
       </div>
 
       <div class="header-right">
-        <!-- Botón único y dinámico de cambio de vista -->
-        <button id="btnToggleView" class="view-toggle-btn" title="Alternar entre código y vista web">
+        <!-- Botón único y dinámico de cambio de vista (solo para archivos HTML/Web) -->
+        <button id="btnToggleView" class="view-toggle-btn" title="Alternar entre código y vista web" style="display: none;">
           <span id="toggleIcon" class="toggle-icon">🌐</span>
           <span id="toggleText" class="toggle-text">Vista web</span>
         </button>
@@ -69,18 +76,27 @@
 
     <!-- Contenido Principal -->
     <main class="studio-main">
+      <!-- 0. Vista de Bienvenida / Sin Archivo Abierto -->
+      <section id="viewEmpty" class="view-panel empty-panel active">
+        <div class="empty-state">
+          <div class="empty-icon">📂</div>
+          <h2>Ningún documento abierto</h2>
+          <p>Selecciona un archivo del menú desplegable superior para ver el código o previsualizar su contenido.</p>
+        </div>
+      </section>
+
       <!-- 1. Vista de Código estilo VS Code con resaltado en vivo -->
-      <section id="viewCode" class="view-panel active">
+      <section id="viewCode" class="view-panel">
         <div class="vscode-editor-container">
           <div id="lineNumbers" class="vscode-gutter" aria-hidden="true">1</div>
           <div class="vscode-code-area">
             <pre id="highlightPre" class="vscode-pre" aria-hidden="true"><code id="highlightCode" class="language-python"></code></pre>
-            <textarea id="codeEditor" class="vscode-textarea" spellcheck="false" placeholder="Selecciona un archivo para comenzar a editar..."></textarea>
+            <textarea id="codeEditor" class="vscode-textarea" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Selecciona un archivo para comenzar a editar..."></textarea>
           </div>
         </div>
       </section>
 
-      <!-- 2. Vista Navegador (Live Preview) -->
+      <!-- 2. Vista Navegador (Live Preview para HTML) -->
       <section id="viewPreview" class="view-panel">
         <div class="preview-toolbar">
           <span class="preview-url-badge" id="previewUrlLabel">🌐 Vista en vivo</span>
@@ -96,20 +112,32 @@
         </div>
       </section>
 
-      <!-- 3. Vista de Archivos PDF -->
+      <!-- 3. Vista de Archivos PDF con Visor Nativo PDF.js -->
       <section id="viewPdf" class="view-panel">
-        <div class="pdf-container">
-          <iframe id="pdfFrame" title="Visor de archivos PDF"></iframe>
+        <div class="pdf-viewer-wrapper">
+          <div class="pdf-toolbar">
+            <div class="pdf-nav">
+              <button id="pdfPrev" class="pdf-tool-btn" title="Página anterior">◀</button>
+              <span class="pdf-page-info">Pág. <span id="pdfPageNum">1</span> de <span id="pdfPageCount">1</span></span>
+              <button id="pdfNext" class="pdf-tool-btn" title="Página siguiente">▶</button>
+            </div>
+            <div class="pdf-zoom">
+              <button id="pdfZoomOut" class="pdf-tool-btn" title="Alejar (-)">−</button>
+              <span id="pdfZoomLevel" class="pdf-zoom-text">100%</span>
+              <button id="pdfZoomIn" class="pdf-tool-btn" title="Acercar (+)">+</button>
+              <button id="pdfFitWidth" class="pdf-tool-btn" title="Ajustar al ancho">Ajustar</button>
+            </div>
+          </div>
+          <div id="pdfCanvasContainer" class="pdf-canvas-container">
+            <canvas id="pdfCanvas"></canvas>
+          </div>
         </div>
       </section>
     </main>
 
-    <!-- Barra de Estado Inferior -->
+    <!-- Barra de Estado Inferior (Limpia, sin redundancia de nombre) -->
     <footer class="studio-footer">
       <div class="footer-left">
-        <span id="filePathLabel">Ningún archivo abierto</span>
-      </div>
-      <div class="footer-center">
         <span id="saveStatusIndicator" class="status-clean">✓ Sincronizado</span>
       </div>
       <div class="footer-right">
@@ -118,6 +146,24 @@
         <span id="themeIndicator">Tema: Sistema</span>
       </div>
     </footer>
+
+    <!-- Diálogo Modal Integrado de Confirmación (Descartar / Guardar cambios) -->
+    <div id="confirmModal" class="modal-backdrop" style="display: none;">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span class="modal-icon">⚠️</span>
+          <span class="modal-title">Modificaciones sin guardar</span>
+        </div>
+        <div class="modal-body">
+          <p id="modalMessage">El documento tiene cambios pendientes. ¿Deseas guardar las modificaciones antes de continuar?</p>
+        </div>
+        <div class="modal-footer">
+          <button id="modalBtnCancel" class="modal-btn secondary">Cancelar</button>
+          <button id="modalBtnDiscard" class="modal-btn danger">Descartar cambios</button>
+          <button id="modalBtnSave" class="modal-btn primary">Guardar y continuar</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>

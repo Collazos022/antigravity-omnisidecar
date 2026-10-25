@@ -6,12 +6,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // Elementos DOM
   const fileSelect = document.getElementById('fileSelect');
   const btnRefreshFiles = document.getElementById('btnRefreshFiles');
+  const btnCloseFile = document.getElementById('btnCloseFile');
   const btnToggleView = document.getElementById('btnToggleView');
   const toggleIcon = document.getElementById('toggleIcon');
   const toggleText = document.getElementById('toggleText');
   const btnSave = document.getElementById('btnSave');
   const unsavedDot = document.getElementById('unsavedDot');
 
+  const viewEmpty = document.getElementById('viewEmpty');
   const viewCode = document.getElementById('viewCode');
   const viewPreview = document.getElementById('viewPreview');
   const viewPdf = document.getElementById('viewPdf');
@@ -24,9 +26,26 @@ document.addEventListener('DOMContentLoaded', () => {
   const previewFrame = document.getElementById('previewFrame');
   const previewUrlLabel = document.getElementById('previewUrlLabel');
   const btnReloadPreview = document.getElementById('btnReloadPreview');
-  const pdfFrame = document.getElementById('pdfFrame');
 
-  const filePathLabel = document.getElementById('filePathLabel');
+  // Elementos PDF.js
+  const pdfCanvas = document.getElementById('pdfCanvas');
+  const pdfPrev = document.getElementById('pdfPrev');
+  const pdfNext = document.getElementById('pdfNext');
+  const pdfPageNum = document.getElementById('pdfPageNum');
+  const pdfPageCount = document.getElementById('pdfPageCount');
+  const pdfZoomIn = document.getElementById('pdfZoomIn');
+  const pdfZoomOut = document.getElementById('pdfZoomOut');
+  const pdfFitWidth = document.getElementById('pdfFitWidth');
+  const pdfZoomLevel = document.getElementById('pdfZoomLevel');
+  const pdfCanvasContainer = document.getElementById('pdfCanvasContainer');
+
+  // Elementos Modal
+  const confirmModal = document.getElementById('confirmModal');
+  const modalBtnCancel = document.getElementById('modalBtnCancel');
+  const modalBtnDiscard = document.getElementById('modalBtnDiscard');
+  const modalBtnSave = document.getElementById('modalBtnSave');
+
+  // Barra de estado
   const saveStatusIndicator = document.getElementById('saveStatusIndicator');
   const editorStatsLabel = document.getElementById('editorStatsLabel');
   const themeIndicator = document.getElementById('themeIndicator');
@@ -36,10 +55,21 @@ document.addEventListener('DOMContentLoaded', () => {
   let originalContent = '';
   let isDirty = false;
   let allFiles = [];
-  let currentViewMode = 'code'; // 'code' | 'preview' | 'pdf'
-  let lastTextFile = null;
+  let currentViewMode = 'empty'; // 'empty' | 'code' | 'preview' | 'pdf'
+  let pendingFileToLoad = null;
 
-  // Mapa de extensiones a clases de Prism
+  // Estado PDF.js
+  let pdfDoc = null;
+  let currentPdfPage = 1;
+  let pdfScale = 1.0;
+  let isRenderingPdf = false;
+
+  // Configurar worker de PDF.js si está disponible
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
+  }
+
+  // Mapa de extensiones para Prism
   const PRISM_LANG_MAP = {
     '.html': 'language-markup',
     '.htm': 'language-markup',
@@ -101,13 +131,20 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateStats() {
+    if (currentViewMode === 'pdf') {
+      editorStatsLabel.textContent = `Documento PDF (Pág. ${currentPdfPage}/${pdfDoc ? pdfDoc.numPages : 1})`;
+      return;
+    }
+    if (currentViewMode === 'empty') {
+      editorStatsLabel.textContent = 'Sin documento activo';
+      return;
+    }
     const text = codeEditor.value || '';
     const lines = text.split('\n').length;
     const chars = text.length;
     editorStatsLabel.textContent = `Líneas: ${lines} | Caracteres: ${chars}`;
   }
 
-  // Sincronizar scroll entre textarea, capa de sintaxis y gutter
   codeEditor.addEventListener('scroll', () => {
     highlightPre.scrollTop = codeEditor.scrollTop;
     highlightPre.scrollLeft = codeEditor.scrollLeft;
@@ -127,8 +164,15 @@ document.addEventListener('DOMContentLoaded', () => {
       fileSelect.innerHTML = '';
       if (allFiles.length === 0) {
         fileSelect.innerHTML = '<option value="" disabled selected>No se encontraron archivos admitidos</option>';
+        closeDocument();
         return;
       }
+
+      // Opción inicial en blanco
+      const emptyOpt = document.createElement('option');
+      emptyOpt.value = '';
+      emptyOpt.textContent = '-- Seleccionar archivo del proyecto --';
+      fileSelect.appendChild(emptyOpt);
 
       // Ordenar: HTML y PDF primero, luego CSS, JS, Python, etc.
       allFiles.sort((a, b) => {
@@ -147,12 +191,10 @@ document.addEventListener('DOMContentLoaded', () => {
         fileSelect.appendChild(opt);
       });
 
-      // Si no hay archivo abierto, abrir el primero disponible
-      if (!currentFile && allFiles.length > 0) {
-        loadFile(allFiles[0]);
-      } else if (currentFile) {
-        // Mantener selección actual
+      if (currentFile) {
         fileSelect.value = currentFile.fullPath;
+      } else {
+        fileSelect.value = '';
       }
     } catch (err) {
       console.error('[Workspace Studio] Error al cargar lista de archivos:', err);
@@ -160,36 +202,62 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Cargar un archivo específico
-  async function loadFile(fileItem) {
+  // Cerrar documento actual y limpiar interfaz
+  function closeDocument() {
+    currentFile = null;
+    originalContent = '';
+    setDirty(false);
+    codeEditor.value = '';
+    highlightCode.textContent = '';
+    lineNumbers.textContent = '1';
+    fileSelect.value = '';
+    previewFrame.src = 'about:blank';
+    pdfDoc = null;
+
+    btnCloseFile.style.display = 'none';
+    btnToggleView.style.display = 'none';
+    btnSave.style.display = 'none';
+
+    setMode('empty');
+    updateStats();
+  }
+
+  // Solicitar cargar un archivo verificando cambios pendientes
+  function requestLoadFile(fileItem) {
     if (isDirty) {
-      const confirmDiscard = confirm('Hay modificaciones sin guardar en el archivo actual. ¿Deseas descartar los cambios?');
-      if (!confirmDiscard) {
-        fileSelect.value = currentFile ? currentFile.fullPath : '';
-        return;
-      }
+      pendingFileToLoad = fileItem;
+      confirmModal.style.display = 'flex';
+      return;
+    }
+    executeLoadFile(fileItem);
+  }
+
+  // Cargar efectivamente el archivo
+  async function executeLoadFile(fileItem) {
+    if (!fileItem) {
+      closeDocument();
+      return;
     }
 
     currentFile = fileItem;
     fileSelect.value = fileItem.fullPath;
-    filePathLabel.textContent = fileItem.relPath;
+    btnCloseFile.style.display = 'flex';
     setDirty(false);
 
     const ext = (fileItem.ext || '').toLowerCase();
 
-    // Archivo PDF
+    // 1. Caso: Documento PDF
     if (ext === '.pdf') {
       btnSave.style.display = 'none';
+      btnToggleView.style.display = 'none';
       setMode('pdf');
-      const pdfUrl = `/api/file?path=${encodeURIComponent(fileItem.fullPath)}&raw=1`;
-      pdfFrame.src = pdfUrl;
-      editorStatsLabel.textContent = 'Documento PDF (Solo lectura)';
+      loadPdfDocument(fileItem.fullPath);
       return;
     }
 
-    // Archivo de texto/código
-    lastTextFile = fileItem;
+    // 2. Caso: Archivo de texto/código (HTML, CSS, JS, PY, JSON, etc.)
     btnSave.style.display = 'flex';
+    btnToggleView.style.display = ext === '.html' ? 'flex' : 'none';
 
     try {
       const res = await fetch(`/api/file?path=${encodeURIComponent(fileItem.fullPath)}`);
@@ -200,8 +268,7 @@ document.addEventListener('DOMContentLoaded', () => {
       codeEditor.value = data.content;
       updateHighlight();
 
-      // Si el archivo es HTML y estamos en modo vista previa, recargar vista previa
-      if (currentViewMode === 'preview') {
+      if (currentViewMode === 'preview' && ext === '.html') {
         renderLivePreview();
       } else {
         setMode('code');
@@ -213,22 +280,131 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ==========================================================
-  // CAMBIO DINÁMICO DE MODO (CÓDIGO <-> VISTA WEB / PDF)
+  // RENDERIZADOR PDF NATIVO CON PDF.JS
+  // ==========================================================
+  async function loadPdfDocument(fullPath) {
+    if (!window.pdfjsLib) {
+      console.error('[Workspace Studio] pdfjsLib no está cargado');
+      return;
+    }
+
+    try {
+      editorStatsLabel.textContent = 'Cargando documento PDF...';
+      const pdfUrl = `/api/file?path=${encodeURIComponent(fullPath)}&raw=1`;
+      
+      const loadingTask = pdfjsLib.getDocument({
+        url: pdfUrl,
+        cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
+        cMapPacked: true
+      });
+
+      pdfDoc = await loadingTask.promise;
+      pdfPageCount.textContent = pdfDoc.numPages;
+      currentPdfPage = 1;
+      pdfScale = 1.0;
+      updatePdfZoomDisplay();
+
+      renderPdfPage(currentPdfPage);
+    } catch (err) {
+      console.error('[Workspace Studio] Error al renderizar PDF:', err);
+      editorStatsLabel.textContent = 'Error al abrir PDF';
+    }
+  }
+
+  async function renderPdfPage(pageNumber) {
+    if (!pdfDoc || isRenderingPdf) return;
+    isRenderingPdf = true;
+
+    try {
+      const page = await pdfDoc.getPage(pageNumber);
+      const viewport = page.getViewport({ scale: pdfScale });
+
+      const context = pdfCanvas.getContext('2d');
+      pdfCanvas.height = viewport.height;
+      pdfCanvas.width = viewport.width;
+
+      const renderContext = {
+        canvasContext: context,
+        viewport: viewport
+      };
+
+      await page.render(renderContext).promise;
+
+      currentPdfPage = pageNumber;
+      pdfPageNum.textContent = pageNumber;
+      pdfPrev.disabled = (pageNumber <= 1);
+      pdfNext.disabled = (pageNumber >= pdfDoc.numPages);
+
+      updateStats();
+    } catch (err) {
+      console.error('[Workspace Studio] Error en render de página:', err);
+    } finally {
+      isRenderingPdf = false;
+    }
+  }
+
+  function updatePdfZoomDisplay() {
+    pdfZoomLevel.textContent = `${Math.round(pdfScale * 100)}%`;
+  }
+
+  pdfPrev.addEventListener('click', () => {
+    if (currentPdfPage > 1) {
+      renderPdfPage(currentPdfPage - 1);
+    }
+  });
+
+  pdfNext.addEventListener('click', () => {
+    if (pdfDoc && currentPdfPage < pdfDoc.numPages) {
+      renderPdfPage(currentPdfPage + 1);
+    }
+  });
+
+  pdfZoomIn.addEventListener('click', () => {
+    if (pdfScale < 3.0) {
+      pdfScale += 0.2;
+      updatePdfZoomDisplay();
+      renderPdfPage(currentPdfPage);
+    }
+  });
+
+  pdfZoomOut.addEventListener('click', () => {
+    if (pdfScale > 0.4) {
+      pdfScale -= 0.2;
+      updatePdfZoomDisplay();
+      renderPdfPage(currentPdfPage);
+    }
+  });
+
+  pdfFitWidth.addEventListener('click', () => {
+    if (!pdfDoc) return;
+    pdfDoc.getPage(currentPdfPage).then(page => {
+      const containerWidth = pdfCanvasContainer.clientWidth - 48;
+      const unscaledViewport = page.getViewport({ scale: 1.0 });
+      pdfScale = Math.max(0.4, Math.min(2.5, containerWidth / unscaledViewport.width));
+      updatePdfZoomDisplay();
+      renderPdfPage(currentPdfPage);
+    });
+  });
+
+  // ==========================================================
+  // CAMBIO DINÁMICO DE MODO (CÓDIGO <-> VISTA WEB / PDF / EMPTY)
   // ==========================================================
   function setMode(mode) {
     currentViewMode = mode;
 
+    viewEmpty.classList.remove('active');
     viewCode.classList.remove('active');
     viewPreview.classList.remove('active');
     viewPdf.classList.remove('active');
     btnToggleView.classList.remove('active-preview');
 
-    if (mode === 'code') {
+    if (mode === 'empty') {
+      viewEmpty.classList.add('active');
+    } else if (mode === 'code') {
       viewCode.classList.add('active');
       toggleIcon.textContent = '🌐';
       toggleText.textContent = 'Vista web';
       btnToggleView.title = 'Cambiar a vista en navegador';
-      btnToggleView.style.display = (currentFile && currentFile.ext === '.html') ? 'flex' : (currentFile && currentFile.ext === '.pdf' ? 'none' : 'flex');
       setTimeout(() => codeEditor.focus(), 50);
     } else if (mode === 'preview') {
       viewPreview.classList.add('active');
@@ -239,35 +415,23 @@ document.addEventListener('DOMContentLoaded', () => {
       renderLivePreview();
     } else if (mode === 'pdf') {
       viewPdf.classList.add('active');
-      toggleIcon.textContent = '💻';
-      toggleText.textContent = 'Ver código';
-      btnToggleView.title = 'Volver al código';
-      btnToggleView.style.display = 'flex';
     }
+
+    updateStats();
   }
 
   function toggleView() {
     if (currentViewMode === 'code') {
-      if (currentFile && currentFile.ext === '.pdf') {
-        setMode('pdf');
-      } else {
-        setMode('preview');
-      }
-    } else {
-      // Regresar a código
-      if (currentFile && currentFile.ext === '.pdf' && lastTextFile) {
-        loadFile(lastTextFile);
-      } else {
-        setMode('code');
-      }
+      setMode('preview');
+    } else if (currentViewMode === 'preview') {
+      setMode('code');
     }
   }
 
   btnToggleView.addEventListener('click', toggleView);
 
-  // Renderizar vista previa en vivo
   function renderLivePreview() {
-    if (!currentFile) return;
+    if (!currentFile || currentFile.ext !== '.html') return;
     previewUrlLabel.textContent = `🌐 Vista en vivo: ${currentFile.relPath}`;
     previewFrame.src = `/live-view?path=${encodeURIComponent(currentFile.fullPath)}`;
   }
@@ -322,20 +486,58 @@ document.addEventListener('DOMContentLoaded', () => {
       saveStatusIndicator.textContent = '✓ Guardado con éxito';
       saveStatusIndicator.className = 'status-clean';
 
-      // Feedback visual en el botón de guardar
       btnSave.style.transform = 'scale(0.9)';
       setTimeout(() => { btnSave.style.transform = ''; }, 150);
-
-      // Si está activa la vista previa, se actualizará automáticamente por Hot Reload
+      return true;
     } catch (err) {
       console.error('[Workspace Studio] Error al guardar archivo:', err);
       saveStatusIndicator.textContent = '✗ Error al guardar';
       saveStatusIndicator.className = 'status-dirty';
       alert('No se pudo guardar el archivo: ' + err.message);
+      return false;
     }
   }
 
   btnSave.addEventListener('click', saveCurrentFile);
+
+  // ==========================================================
+  // MODAL DE CONFIRMACIÓN DE CAMBIOS PENDIENTES
+  // ==========================================================
+  modalBtnCancel.addEventListener('click', () => {
+    confirmModal.style.display = 'none';
+    pendingFileToLoad = null;
+    if (currentFile) {
+      fileSelect.value = currentFile.fullPath;
+    }
+  });
+
+  modalBtnDiscard.addEventListener('click', () => {
+    confirmModal.style.display = 'none';
+    setDirty(false);
+    const target = pendingFileToLoad;
+    pendingFileToLoad = null;
+    executeLoadFile(target);
+  });
+
+  modalBtnSave.addEventListener('click', async () => {
+    const saved = await saveCurrentFile();
+    if (saved) {
+      confirmModal.style.display = 'none';
+      const target = pendingFileToLoad;
+      pendingFileToLoad = null;
+      executeLoadFile(target);
+    }
+  });
+
+  // Botón cerrar documento actual
+  btnCloseFile.addEventListener('click', () => {
+    if (isDirty) {
+      pendingFileToLoad = null; // null significa cerrar
+      confirmModal.style.display = 'flex';
+      return;
+    }
+    closeDocument();
+  });
 
   // ==========================================================
   // DETECCIÓN DE CAMBIOS Y ATAJOS ESTILO VS CODE
@@ -347,14 +549,12 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   codeEditor.addEventListener('keydown', (e) => {
-    // Ctrl + S (o Cmd + S en Mac): Guardar
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();
       saveCurrentFile();
       return;
     }
 
-    // Tab y Shift + Tab (Indentación inteligente como en VS Code)
     if (e.key === 'Tab') {
       e.preventDefault();
       const start = codeEditor.selectionStart;
@@ -364,12 +564,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const indentStr = ' '.repeat(indentSize);
 
       if (!e.shiftKey) {
-        // Insertar indentación
         if (start === end) {
           codeEditor.value = value.substring(0, start) + indentStr + value.substring(end);
           codeEditor.selectionStart = codeEditor.selectionEnd = start + indentSize;
         } else {
-          // Bloque de múltiples líneas
           const startLineIndex = value.lastIndexOf('\n', start - 1) + 1;
           const endLineIndex = value.indexOf('\n', end);
           const endPos = endLineIndex === -1 ? value.length : endLineIndex;
@@ -380,7 +578,6 @@ document.addEventListener('DOMContentLoaded', () => {
           codeEditor.selectionEnd = end + (indentedText.length - selectedText.length);
         }
       } else {
-        // Shift + Tab: Des-indentar
         const startLineIndex = value.lastIndexOf('\n', start - 1) + 1;
         const endLineIndex = value.indexOf('\n', end);
         const endPos = endLineIndex === -1 ? value.length : endLineIndex;
@@ -400,7 +597,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Enter inteligente (conservar la indentación de la línea previa)
     if (e.key === 'Enter') {
       const start = codeEditor.selectionStart;
       const value = codeEditor.value;
@@ -418,7 +614,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Atajo global Ctrl + S
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();
@@ -426,17 +621,44 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Eventos de selección y actualización
   fileSelect.addEventListener('change', () => {
     const selectedPath = fileSelect.value;
+    if (!selectedPath) {
+      if (isDirty) {
+        pendingFileToLoad = null;
+        confirmModal.style.display = 'flex';
+      } else {
+        closeDocument();
+      }
+      return;
+    }
     const item = allFiles.find(f => f.fullPath === selectedPath);
     if (item) {
-      loadFile(item);
+      requestLoadFile(item);
     }
   });
 
   btnRefreshFiles.addEventListener('click', loadFiles);
 
-  // Inicialización
+  // ==========================================================
+  // DESCARTAR CAMBIOS AL OCULTAR O CERRAR EL PANEL
+  // ==========================================================
+  document.addEventListener('visibilitychange', () => {
+    // Si la pestaña de Antigravity se oculta o se cierra, descartar modificaciones no guardadas
+    if (document.hidden && isDirty && currentFile) {
+      codeEditor.value = originalContent;
+      setDirty(false);
+      updateHighlight();
+    }
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (isDirty && currentFile) {
+      codeEditor.value = originalContent;
+      setDirty(false);
+    }
+  });
+
+  // Inicialización limpia
   loadFiles();
 });

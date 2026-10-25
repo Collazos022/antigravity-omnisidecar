@@ -88,6 +88,7 @@ body, html {
   flex-direction: column;
   width: 100vw;
   height: 100vh;
+  position: relative;
 }
 
 /* ==========================================================
@@ -132,20 +133,13 @@ body, html {
   white-space: nowrap;
 }
 
-.version-tag {
-  font-size: 10px;
-  color: var(--text-muted);
-  font-weight: normal;
-  margin-left: 2px;
-}
-
 .file-selector-wrapper {
   display: flex;
   align-items: center;
   gap: 4px;
   flex: 1;
   min-width: 0;
-  max-width: 320px;
+  max-width: 340px;
 }
 
 .studio-select {
@@ -250,8 +244,8 @@ body, html {
 }
 
 .save-icon-btn.is-dirty {
-  border-color: var(--accent-color);
-  color: var(--accent-color);
+  border-color: var(--accent-amber);
+  color: var(--accent-amber);
 }
 
 .unsaved-indicator {
@@ -261,8 +255,8 @@ body, html {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: var(--accent-color);
-  box-shadow: 0 0 4px var(--accent-color);
+  background-color: var(--accent-amber);
+  box-shadow: 0 0 4px var(--accent-amber);
 }
 
 /* ==========================================================
@@ -283,6 +277,39 @@ body, html {
 
 .view-panel.active {
   display: block;
+}
+
+/* 0. Estado vacío */
+.empty-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  height: 100%;
+  background-color: var(--bg-editor);
+}
+
+.empty-state {
+  max-width: 320px;
+  padding: 24px;
+  color: var(--text-muted);
+}
+
+.empty-icon {
+  font-size: 40px;
+  margin-bottom: 12px;
+}
+
+.empty-state h2 {
+  font-size: 15px;
+  color: var(--text-main);
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.empty-state p {
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 /* ==========================================================
@@ -421,7 +448,7 @@ body, html {
 }
 
 /* ==========================================================
-   VISTA NAVEGADOR (LIVE PREVIEW) & PDF
+   VISTA NAVEGADOR (LIVE PREVIEW)
    ========================================================== */
 .preview-toolbar {
   display: flex;
@@ -455,23 +482,90 @@ body, html {
   background-color: rgba(255, 255, 255, 0.08);
 }
 
-.preview-frame-container,
-.pdf-container {
+.preview-frame-container {
   width: 100%;
   height: calc(100% - 32px);
   background-color: #ffffff;
 }
 
-.pdf-container {
-  height: 100%;
-}
-
-.preview-frame-container iframe,
-.pdf-container iframe {
+.preview-frame-container iframe {
   width: 100%;
   height: 100%;
   border: none;
   background-color: #ffffff;
+}
+
+/* ==========================================================
+   VISOR PDF NATIVO CON PDF.JS
+   ========================================================== */
+.pdf-viewer-wrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background-color: #333333;
+}
+
+.pdf-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 34px;
+  padding: 0 10px;
+  background-color: var(--bg-panel);
+  border-bottom: 1px solid var(--border-color);
+  font-size: 12px;
+  color: var(--text-main);
+  flex-shrink: 0;
+}
+
+.pdf-nav,
+.pdf-zoom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pdf-tool-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 6px;
+  min-width: 24px;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: 3px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.pdf-tool-btn:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.pdf-page-info,
+.pdf-zoom-text {
+  font-size: 11px;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.pdf-canvas-container {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 16px;
+  background-color: #2b2b2b;
+}
+
+#pdfCanvas {
+  background-color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  max-width: 100%;
 }
 
 /* ==========================================================
@@ -494,13 +588,6 @@ body, html {
   display: flex;
   align-items: center;
   gap: 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.footer-center {
-  flex-shrink: 0;
 }
 
 .footer-right {
@@ -520,6 +607,106 @@ body, html {
 
 .status-dirty {
   color: var(--accent-amber);
+}
+
+/* ==========================================================
+   MODAL DE CONFIRMACIÓN INTEGRADO (G-Helper Style)
+   ========================================================== */
+.modal-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+}
+
+.modal-card {
+  width: 90%;
+  max-width: 360px;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-icon {
+  font-size: 18px;
+}
+
+.modal-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.modal-body p {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.modal-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border-color);
+  transition: all 0.15s ease;
+}
+
+.modal-btn.secondary {
+  background-color: transparent;
+  color: var(--text-muted);
+}
+
+.modal-btn.secondary:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+}
+
+.modal-btn.danger {
+  background-color: transparent;
+  color: var(--accent-red);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+.modal-btn.danger:hover {
+  background-color: rgba(239, 68, 68, 0.15);
+}
+
+.modal-btn.primary {
+  background-color: var(--accent-color);
+  color: #ffffff;
+  border-color: var(--accent-color);
+}
+
+.modal-btn.primary:hover {
+  background-color: var(--accent-hover);
 }
 
 .visually-hidden {
