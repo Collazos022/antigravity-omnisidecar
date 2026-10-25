@@ -3,26 +3,32 @@
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Elementos DOM
+  // Elementos DOM de cabecera
   const fileSelect = document.getElementById('fileSelect');
   const btnRefreshFiles = document.getElementById('btnRefreshFiles');
   const btnCloseFile = document.getElementById('btnCloseFile');
+  const breadcrumbContent = document.getElementById('breadcrumbContent');
+  const breadcrumbDisplay = document.getElementById('breadcrumbDisplay');
+  const dirtyIndicator = document.getElementById('dirtyIndicator');
+  
   const btnToggleView = document.getElementById('btnToggleView');
-  const toggleIcon = document.getElementById('toggleIcon');
-  const toggleText = document.getElementById('toggleText');
+  const toggleIconSlot = document.getElementById('toggleIconSlot');
   const btnSave = document.getElementById('btnSave');
   const unsavedDot = document.getElementById('unsavedDot');
 
+  // Vistas principales
   const viewEmpty = document.getElementById('viewEmpty');
   const viewCode = document.getElementById('viewCode');
   const viewPreview = document.getElementById('viewPreview');
   const viewPdf = document.getElementById('viewPdf');
 
+  // Editor de código
   const codeEditor = document.getElementById('codeEditor');
   const highlightCode = document.getElementById('highlightCode');
   const highlightPre = document.getElementById('highlightPre');
   const lineNumbers = document.getElementById('lineNumbers');
   
+  // Vista previa
   const previewFrame = document.getElementById('previewFrame');
   const previewUrlLabel = document.getElementById('previewUrlLabel');
   const btnReloadPreview = document.getElementById('btnReloadPreview');
@@ -39,7 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const pdfZoomLevel = document.getElementById('pdfZoomLevel');
   const pdfCanvasContainer = document.getElementById('pdfCanvasContainer');
 
-  // Elementos Modal
+  // Modal de confirmación
   const confirmModal = document.getElementById('confirmModal');
   const modalBtnCancel = document.getElementById('modalBtnCancel');
   const modalBtnDiscard = document.getElementById('modalBtnDiscard');
@@ -64,9 +70,125 @@ document.addEventListener('DOMContentLoaded', () => {
   let pdfScale = 1.0;
   let isRenderingPdf = false;
 
-  // Configurar worker de PDF.js si está disponible
   if (window.pdfjsLib) {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
+  }
+
+  // ==========================================================
+  // BIBLIOTECA DE ICONOS OFICIALES DE ANTIGRAVITY / VS CODE
+  // ==========================================================
+  function getFileIconSvg(ext) {
+    const e = (ext || '').toLowerCase();
+
+    // 1. HTML / HTM (Icono </> naranja oficial como en la captura openFile)
+    if (e === '.html' || e === '.htm') {
+      return `
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="#e44d26">
+          <path d="M4.854 4.146a.5.5 0 0 1 0 .708L1.707 8l3.147 3.146a.5.5 0 0 1-.708.708l-3.5-3.5a.5.5 0 0 1 0-.708l3.5-3.5a.5.5 0 0 1 .708 0zm6.292 0a.5.5 0 0 0 0 .708L14.293 8l-3.147 3.146a.5.5 0 0 0 .708.708l3.5-3.5a.5.5 0 0 0 0-.708l-3.5-3.5a.5.5 0 0 0-.708 0zM7.5 3h1l-2 10h-1l2-10z"/>
+        </svg>
+      `;
+    }
+
+    // 2. CSS (Escudo / símbolo azul)
+    if (e === '.css') {
+      return `
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="#42a5f5">
+          <path fill-rule="evenodd" d="M2.5 1.5L3.7 13.5 8 15l4.3-1.5 1.2-12H2.5zm8.9 3.2l-.2 1.6H5.4l.2 1.5h5.5l-.5 4.8-2.6.8-2.6-.8-.2-2.4h1.5l.1 1.2 1.2.4 1.2-.4.2-2.1H4l-.5-4.6h7.9z"/>
+        </svg>
+      `;
+    }
+
+    // 3. JavaScript (JS amarillo)
+    if (e === '.js') {
+      return `
+        <svg viewBox="0 0 16 16" width="14" height="14">
+          <rect width="16" height="16" rx="2" fill="#f7df1e"/>
+          <path fill="#000" d="M4 11.5c.5.4 1.1.7 1.8.7 1 0 1.6-.5 1.6-1.5v-4.7H6v4.6c0 .4-.2.6-.6.6-.3 0-.6-.1-.8-.3l-.6.6zm4.9-.8c.5.3 1.1.6 1.8.6.9 0 1.5-.4 1.5-1.1 0-.7-.5-.9-1.3-1.3-1.1-.4-1.7-1-1.7-1.9 0-1.1.9-1.9 2.2-1.9.7 0 1.3.2 1.7.5l-.4.9c-.3-.3-.8-.4-1.3-.4-.7 0-1.2.4-1.2.9 0 .5.4.8 1.2 1.1 1.1.5 1.9 1 1.9 2 0 1.2-.9 2-2.5 2-.8 0-1.5-.3-2-.7l.5-.8z"/>
+        </svg>
+      `;
+    }
+
+    // 4. Python (Serpientes azul y amarilla oficiales)
+    if (e === '.py') {
+      return `
+        <svg viewBox="0 0 16 16" width="14" height="14">
+          <path fill="#3776ab" d="M8 1.3c-2.1 0-3.4.5-3.4 1.5v1.2h3.5v.5H3c-1.3 0-2.3 1-2.3 2.5 0 1.5.9 2.5 2.3 2.5h.9v-1.1c0-1.4 1.1-2.5 2.5-2.5h3.4c1.1 0 2-.9 2-2V2.8C11.8 1.8 10.4 1.3 8 1.3zm-1 1c.3 0 .6.3.6.6s-.3.6-.6.6-.6-.3-.6-.6.3-.6.6-.6z"/>
+          <path fill="#ffd343" d="M8 14.7c2.1 0 3.4-.5 3.4-1.5V12H7.9v-.5H13c1.3 0 2.3-1 2.3-2.5 0-1.5-.9-2.5-2.3-2.5h-.9v1.1c0 1.4-1.1 2.5-2.5 2.5H6.2c-1.1 0-2 .9-2 2v1.6c0 1 1.4 1.5 3.8 1.5zm1-1c-.3 0-.6-.3-.6-.6s.3-.6.6-.6.6.3.6.6-.3.6-.6.6z"/>
+        </svg>
+      `;
+    }
+
+    // 5. PDF (Documento PDF rojo oficial)
+    if (e === '.pdf') {
+      return `
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="#e53935">
+          <path fill-rule="evenodd" d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5L14 4.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5h-2zM5.5 8h1.2c.7 0 1.1.3 1.1.9 0 .6-.4.9-1.1.9H6.3v1.2H5.5V8zm.8 1.2h.4c.3 0 .5-.1.5-.3s-.2-.3-.5-.3h-.4v.6zm2.7-1.2h1.2c.8 0 1.3.4 1.3 1.5 0 1.1-.5 1.5-1.3 1.5H9V8zm.8 2.4h.4c.4 0 .7-.2.7-.9s-.3-.9-.7-.9h-.4v1.8z"/>
+        </svg>
+      `;
+    }
+
+    // 6. JSON (Llaves doradas)
+    if (e === '.json') {
+      return `
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="#cbcb41">
+          <path d="M4 2h1.5v1.5H4v3c0 .8-.7 1.5-1.5 1.5.8 0 1.5.7 1.5 1.5v3h1.5V14H4c-.8 0-1.5-.7-1.5-1.5v-2.3c0-.4-.3-.7-.7-.7v-1c.4 0 .7-.3.7-.7V3.5C2.5 2.7 3.2 2 4 2zm8 0c.8 0 1.5.7 1.5 1.5v2.3c0 .4.3.7.7.7v1c-.4 0-.7.3-.7.7v2.3c0 .8-.7 1.5-1.5 1.5h-1.5v-1.5H12v-3c0-.8.7-1.5 1.5-1.5-.8 0-1.5-.7-1.5-1.5v-3H10.5V2H12z"/>
+        </svg>
+      `;
+    }
+
+    // 7. Markdown (Icono M y flecha)
+    if (e === '.md') {
+      return `
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="#42a5f5">
+          <path fill-rule="evenodd" d="M1 3.5A1.5 1.5 0 0 1 2.5 2h11A1.5 1.5 0 0 1 15 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 12.5v-9zM2.5 3a.5.5 0 0 0-.5.5v9a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5v-9a.5.5 0 0 0-.5-.5h-11zM3 11V5h1.5l1.5 2 1.5-2H9v6H7.5V7.5L6 9.5 4.5 7.5V11H3zm8-2.5V5h1.5v3.5H14L12 11 10 8.5h1z"/>
+        </svg>
+      `;
+    }
+
+    // 8. Genérico / Texto
+    return `
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="#90a4ae">
+        <path fill-rule="evenodd" d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5L14 4.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5h-2zM5 8h6v1H5V8zm0 2h6v1H5v-1z"/>
+      </svg>
+    `;
+  }
+
+  // ==========================================================
+  // RENDERIZADO DE RUTA ESTILO OPENFILE (c: › Users › ... › </> file.ext)
+  // ==========================================================
+  function updateBreadcrumbRoute(fileItem) {
+    if (!fileItem) {
+      breadcrumbContent.innerHTML = '<span class="path-filename">Seleccionar archivo del proyecto...</span>';
+      breadcrumbDisplay.setAttribute('data-tooltip', 'Clic para seleccionar archivo');
+      dirtyIndicator.style.display = 'none';
+      return;
+    }
+
+    const fullPath = fileItem.fullPath || '';
+    const normalized = fullPath.replace(/\//g, '\\');
+    const parts = normalized.split('\\').filter(Boolean);
+
+    if (parts.length === 0) {
+      breadcrumbContent.innerHTML = `<span class="path-filename">${fileItem.name}</span>`;
+      return;
+    }
+
+    const fileName = parts[parts.length - 1];
+    const dirSegments = parts.slice(0, parts.length - 1);
+
+    let html = '';
+    dirSegments.forEach(seg => {
+      html += `<span class="breadcrumb-segment">${seg}</span><span class="breadcrumb-sep">›</span>`;
+    });
+
+    const iconSvg = getFileIconSvg(fileItem.ext);
+    html += `
+      <span class="file-icon-slot">${iconSvg}</span>
+      <span class="path-filename">${fileName}</span>
+    `;
+
+    breadcrumbContent.innerHTML = html;
+    breadcrumbDisplay.setAttribute('data-tooltip', fullPath);
   }
 
   // Mapa de extensiones para Prism
@@ -168,7 +290,6 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // Opción inicial en blanco
       const emptyOpt = document.createElement('option');
       emptyOpt.value = '';
       emptyOpt.textContent = '-- Seleccionar archivo del proyecto --';
@@ -186,8 +307,7 @@ document.addEventListener('DOMContentLoaded', () => {
       allFiles.forEach(file => {
         const opt = document.createElement('option');
         opt.value = file.fullPath;
-        const icon = file.ext === '.pdf' ? '📄' : (file.ext === '.html' ? '🌐' : '💻');
-        opt.textContent = `${icon} ${file.relPath}`;
+        opt.textContent = `${file.relPath}`;
         fileSelect.appendChild(opt);
       });
 
@@ -218,6 +338,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btnToggleView.style.display = 'none';
     btnSave.style.display = 'none';
 
+    updateBreadcrumbRoute(null);
     setMode('empty');
     updateStats();
   }
@@ -243,6 +364,7 @@ document.addEventListener('DOMContentLoaded', () => {
     fileSelect.value = fileItem.fullPath;
     btnCloseFile.style.display = 'flex';
     setDirty(false);
+    updateBreadcrumbRoute(fileItem);
 
     const ext = (fileItem.ext || '').toLowerCase();
 
@@ -402,16 +524,22 @@ document.addEventListener('DOMContentLoaded', () => {
       viewEmpty.classList.add('active');
     } else if (mode === 'code') {
       viewCode.classList.add('active');
-      toggleIcon.textContent = '🌐';
-      toggleText.textContent = 'Vista web';
-      btnToggleView.title = 'Cambiar a vista en navegador';
+      btnToggleView.setAttribute('data-tooltip', 'Vista previa en navegador');
+      toggleIconSlot.innerHTML = `
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor">
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M1 2.5a.5.5 0 0 1 .5-.5h13a.5.5 0 0 1 .5.5v11a.5.5 0 0 1-.5.5h-13a.5.5 0 0 1-.5-.5v-11zM2 3v2h12V3H2zm0 3v7h12V6H2zm3 2a.5.5 0 0 0 0 1h6a.5.5 0 0 0 0-1H5zm0 2.5a.5.5 0 0 0 0 1h4a.5.5 0 0 0 0-1H5z"/>
+        </svg>
+      `;
       setTimeout(() => codeEditor.focus(), 50);
     } else if (mode === 'preview') {
       viewPreview.classList.add('active');
       btnToggleView.classList.add('active-preview');
-      toggleIcon.textContent = '💻';
-      toggleText.textContent = 'Ver código';
-      btnToggleView.title = 'Regresar al editor de código';
+      btnToggleView.setAttribute('data-tooltip', 'Ver código');
+      toggleIconSlot.innerHTML = `
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor">
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M4.854 4.146a.5.5 0 0 1 0 .708L1.707 8l3.147 3.146a.5.5 0 0 1-.708.708l-3.5-3.5a.5.5 0 0 1 0-.708l3.5-3.5a.5.5 0 0 1 .708 0zm6.292 0a.5.5 0 0 0 0 .708L14.293 8l-3.147 3.146a.5.5 0 0 0 .708.708l3.5-3.5a.5.5 0 0 0 0-.708l-3.5-3.5a.5.5 0 0 0-.708 0zm-4.72 9.47l3-11 .948.258-3 11-.948-.258z"/>
+        </svg>
+      `;
       renderLivePreview();
     } else if (mode === 'pdf') {
       viewPdf.classList.add('active');
@@ -448,13 +576,13 @@ document.addEventListener('DOMContentLoaded', () => {
   function setDirty(dirty) {
     isDirty = dirty;
     if (dirty) {
-      btnSave.classList.add('is-dirty');
       unsavedDot.style.display = 'block';
+      dirtyIndicator.style.display = 'inline';
       saveStatusIndicator.textContent = '● Modificado (sin guardar)';
       saveStatusIndicator.className = 'status-dirty';
     } else {
-      btnSave.classList.remove('is-dirty');
       unsavedDot.style.display = 'none';
+      dirtyIndicator.style.display = 'none';
       saveStatusIndicator.textContent = '✓ Sincronizado';
       saveStatusIndicator.className = 'status-clean';
     }
@@ -486,7 +614,7 @@ document.addEventListener('DOMContentLoaded', () => {
       saveStatusIndicator.textContent = '✓ Guardado con éxito';
       saveStatusIndicator.className = 'status-clean';
 
-      btnSave.style.transform = 'scale(0.9)';
+      btnSave.style.transform = 'scale(0.85)';
       setTimeout(() => { btnSave.style.transform = ''; }, 150);
       return true;
     } catch (err) {
@@ -529,10 +657,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Botón cerrar documento actual
+  // Botón cerrar documento actual (al inicio de la barra junto al logo)
   btnCloseFile.addEventListener('click', () => {
     if (isDirty) {
-      pendingFileToLoad = null; // null significa cerrar
+      pendingFileToLoad = null;
       confirmModal.style.display = 'flex';
       return;
     }
@@ -644,7 +772,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // DESCARTAR CAMBIOS AL OCULTAR O CERRAR EL PANEL
   // ==========================================================
   document.addEventListener('visibilitychange', () => {
-    // Si la pestaña de Antigravity se oculta o se cierra, descartar modificaciones no guardadas
     if (document.hidden && isDirty && currentFile) {
       codeEditor.value = originalContent;
       setDirty(false);
