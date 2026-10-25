@@ -1,6 +1,6 @@
-# 💻 Workspace Studio v1.2.2
+# 💻 Workspace Studio v1.2.3
 
-[![Version](https://img.shields.io/badge/version-v1.2.2-blue.svg)](https://semver.org)
+[![Version](https://img.shields.io/badge/version-v1.2.3-blue.svg)](https://semver.org)
 [![Platform](https://img.shields.io/badge/platform-Antigravity%202.0-orange.svg)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -16,7 +16,7 @@
 | **📝 Soporte Completo Markdown (.md)** | Edición con resaltado de sintaxis y vista previa renderizada en vivo con estilos GFM Dark GitHub. |
 | **📊 Editor de Tablas Markdown** | Formateador y alineador automático de tablas estilo `inkdrop-table-editor`, navegación celda a celda con <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> e inserción de filas (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>). |
 | **📁 Explorador Jerárquico de Carpetas** | Navegación multinivel con plegado y desplegado de directorios (*fold/unfold*), idéntico al toggle sidebar de `openFile`. |
-| **⚡ Acciones Rápidas Horizontales** | Iconos individuales para Copiar contenido, Copiar ruta, Descargar archivo, Búsqueda (<kbd>Ctrl</kbd>+<kbd>F</kbd>) y Abrir en Explorador de Windows. |
+| **⚡ Acciones Rápidas Horizontales** | Iconos individuales para Copiar contenido, Copiar ruta, Búsqueda (<kbd>Ctrl</kbd>+<kbd>F</kbd>) y Abrir en Explorador de Windows. |
 | **💾 Guardado Directo en Disco** | Botón interactivo de guardado y atajo <kbd>Ctrl</kbd> + <kbd>S</kbd> que actualiza el archivo en el sistema de archivos real. |
 | **🌐 Vista Previa en Navegador** | Alterna entre código HTML y su renderizado interactivo con recarga automática al guardar (*Hot Reload*). |
 | **📄 Visor Integrado de PDFs** | Abre y lee documentos `.pdf` locales mediante PDF.js con navegación de páginas y controles de zoom. |

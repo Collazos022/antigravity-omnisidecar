@@ -1,5 +1,5 @@
 // ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.2.2
+// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.2.3
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -15,7 +15,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnSearch = document.getElementById('btnSearch');
   const btnCopyContent = document.getElementById('btnCopyContent');
   const btnCopyPath = document.getElementById('btnCopyPath');
-  const btnDownload = document.getElementById('btnDownload');
   const btnShowInExplorer = document.getElementById('btnShowInExplorer');
   const btnFormatTable = document.getElementById('btnFormatTable');
   const actionSubDivider = document.getElementById('actionSubDivider');
@@ -222,6 +221,7 @@ document.addEventListener('DOMContentLoaded', () => {
       breadcrumbDisplay.setAttribute('data-tooltip', 'Ningún archivo abierto');
       dirtyIndicator.style.display = 'none';
       btnCloseFile.style.display = 'none';
+      btnSave.style.display = 'none';
       fileHeaderDivider.style.display = 'none';
       return;
     }
@@ -482,7 +482,6 @@ document.addEventListener('DOMContentLoaded', () => {
     btnSearch.style.display = 'none';
     btnCopyContent.style.display = 'none';
     btnCopyPath.style.display = 'none';
-    btnDownload.style.display = 'none';
     btnShowInExplorer.style.display = 'none';
     btnFormatTable.style.display = 'none';
     actionSubDivider.style.display = 'none';
@@ -529,17 +528,6 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (_) {
       showToast('No se pudo acceder al portapapeles');
     }
-  });
-
-  btnDownload.addEventListener('click', () => {
-    if (!currentFile) return;
-    const a = document.createElement('a');
-    a.href = `/api/file?path=${encodeURIComponent(currentFile.fullPath)}&raw=1`;
-    a.download = currentFile.name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    showToast(`✓ Descargando ${currentFile.name}...`);
   });
 
   btnShowInExplorer.addEventListener('click', async () => {
@@ -697,7 +685,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Mostrar acciones horizontales
     btnCopyContent.style.display = 'flex';
     btnCopyPath.style.display = 'flex';
-    btnDownload.style.display = 'flex';
     btnShowInExplorer.style.display = 'flex';
     actionSubDivider.style.display = 'block';
 

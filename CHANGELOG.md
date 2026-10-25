@@ -2,6 +2,14 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.2.3] - 2026-10-25
+
+### ✨ Mejoras de Interfaz y Usabilidad (UX)
+- **Reubicación del Botón Guardar (`codicon-save`)**:
+  - Movido junto al botón de cerrar documento (`codicon-close`) al inicio de la barra superior, inmediatamente después del logotipo de Workspace Studio y antes del separador del nombre del archivo.
+- **Simplificación de la Barra de Herramientas**:
+  - Eliminación de la acción y botón de descargar archivo (`Download File`), manteniendo la barra de herramientas ágil y concentrada en edición, búsqueda y visualización.
+
 ## [v1.2.2] - 2026-10-25
 
 ### 🐛 Correcciones y Mejoras de UX
