@@ -5,50 +5,78 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Workspace Studio v1.0.0</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="prism.min.js"></script>
 </head>
 <body>
   <div class="studio-container">
     <!-- Barra Superior de Herramientas -->
     <header class="studio-header">
       <div class="header-left">
-        <span class="app-brand">💻 Workspace Studio <span class="version-tag">v1.0.0</span></span>
+        <!-- Logo SVG oficial del plugin -->
+        <div class="brand-container" title="Workspace Studio v1.0.0">
+          <svg class="brand-logo" viewBox="0 0 256 256" width="20" height="20" aria-hidden="true">
+            <defs>
+              <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#3b82f6" />
+                <stop offset="100%" stop-color="#8b5cf6" />
+              </linearGradient>
+            </defs>
+            <rect x="16" y="16" width="224" height="224" rx="48" fill="#191919" stroke="#3b82f6" stroke-width="6"/>
+            <rect x="44" y="52" width="168" height="152" rx="16" fill="#141414" stroke="#404040" stroke-width="3"/>
+            <line x1="44" y1="84" x2="212" y2="84" stroke="#2c2c2c" stroke-width="2"/>
+            <circle cx="64" cy="68" r="6" fill="#ef4444" />
+            <circle cx="82" cy="68" r="6" fill="#f59e0b" />
+            <circle cx="100" cy="68" r="6" fill="#10b981" />
+            <path d="M 88 120 L 68 140 L 88 160" fill="none" stroke="url(#logoGrad)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M 124 116 L 112 164" fill="none" stroke="#737373" stroke-width="6" stroke-linecap="round"/>
+            <path d="M 148 120 L 168 140 L 148 160" fill="none" stroke="url(#logoGrad)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="app-brand">Workspace Studio <span class="version-tag">v1.0.0</span></span>
+        </div>
+
+        <!-- Selector desplegable de documentos del proyecto -->
         <div class="file-selector-wrapper">
           <label for="fileSelect" class="visually-hidden">Seleccionar archivo</label>
           <select id="fileSelect" class="studio-select" title="Seleccionar archivo del proyecto">
-            <option value="" disabled selected>Cargando archivos...</option>
+            <option value="" disabled selected>Cargando archivos del proyecto...</option>
           </select>
-          <button id="btnRefreshFiles" class="icon-btn" title="Actualizar lista de archivos">🔄</button>
+          <button id="btnRefreshFiles" class="icon-btn" title="Actualizar lista de archivos">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+            </svg>
+          </button>
         </div>
       </div>
 
-      <div class="header-center">
-        <nav class="view-tabs" role="tablist">
-          <button id="tabCode" class="tab-btn active" role="tab" aria-selected="true">
-            💻 Ver Código
-          </button>
-          <button id="tabPreview" class="tab-btn" role="tab" aria-selected="false">
-            🌐 Vista Navegador
-          </button>
-          <button id="tabPdf" class="tab-btn" role="tab" aria-selected="false" style="display: none;">
-            📄 Visor PDF
-          </button>
-        </nav>
-      </div>
-
       <div class="header-right">
-        <button id="btnSave" class="save-btn" title="Guardar cambios en disco (Ctrl+S)">
-          <span class="btn-icon">💾</span> <span class="btn-text">Guardar cambios</span>
+        <!-- Botón único y dinámico de cambio de vista -->
+        <button id="btnToggleView" class="view-toggle-btn" title="Alternar entre código y vista web">
+          <span id="toggleIcon" class="toggle-icon">🌐</span>
+          <span id="toggleText" class="toggle-text">Vista web</span>
+        </button>
+
+        <!-- Botón discreto de guardar (solo icono, sin texto) -->
+        <button id="btnSave" class="save-icon-btn" title="Guardar cambios (Ctrl+S)">
+          <svg class="save-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+            <polyline points="17 21 17 13 7 13 7 21"/>
+            <polyline points="7 3 7 8 15 8"/>
+          </svg>
+          <span id="unsavedDot" class="unsaved-indicator" style="display: none;"></span>
         </button>
       </div>
     </header>
 
     <!-- Contenido Principal -->
     <main class="studio-main">
-      <!-- 1. Vista de Código -->
+      <!-- 1. Vista de Código estilo VS Code con resaltado en vivo -->
       <section id="viewCode" class="view-panel active">
-        <div class="editor-wrapper">
-          <div id="lineNumbers" class="line-numbers" aria-hidden="true">1</div>
-          <textarea id="codeEditor" class="code-textarea" spellcheck="false" placeholder="Selecciona un archivo HTML o CSS para comenzar a editar..."></textarea>
+        <div class="vscode-editor-container">
+          <div id="lineNumbers" class="vscode-gutter" aria-hidden="true">1</div>
+          <div class="vscode-code-area">
+            <pre id="highlightPre" class="vscode-pre" aria-hidden="true"><code id="highlightCode" class="language-python"></code></pre>
+            <textarea id="codeEditor" class="vscode-textarea" spellcheck="false" placeholder="Selecciona un archivo para comenzar a editar..."></textarea>
+          </div>
         </div>
       </section>
 
@@ -56,7 +84,12 @@
       <section id="viewPreview" class="view-panel">
         <div class="preview-toolbar">
           <span class="preview-url-badge" id="previewUrlLabel">🌐 Vista en vivo</span>
-          <button id="btnReloadPreview" class="preview-action-btn" title="Refrescar vista previa">🔄 Refrescar</button>
+          <button id="btnReloadPreview" class="preview-action-btn" title="Refrescar vista previa">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;">
+              <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+            </svg>
+            Refrescar
+          </button>
         </div>
         <div class="preview-frame-container">
           <iframe id="previewFrame" title="Vista previa en navegador" sandbox="allow-scripts allow-same-origin allow-forms allow-modals"></iframe>

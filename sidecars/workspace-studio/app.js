@@ -6,23 +6,26 @@ document.addEventListener('DOMContentLoaded', () => {
   // Elementos DOM
   const fileSelect = document.getElementById('fileSelect');
   const btnRefreshFiles = document.getElementById('btnRefreshFiles');
+  const btnToggleView = document.getElementById('btnToggleView');
+  const toggleIcon = document.getElementById('toggleIcon');
+  const toggleText = document.getElementById('toggleText');
   const btnSave = document.getElementById('btnSave');
-  
-  const tabCode = document.getElementById('tabCode');
-  const tabPreview = document.getElementById('tabPreview');
-  const tabPdf = document.getElementById('tabPdf');
-  
+  const unsavedDot = document.getElementById('unsavedDot');
+
   const viewCode = document.getElementById('viewCode');
   const viewPreview = document.getElementById('viewPreview');
   const viewPdf = document.getElementById('viewPdf');
-  
+
   const codeEditor = document.getElementById('codeEditor');
+  const highlightCode = document.getElementById('highlightCode');
+  const highlightPre = document.getElementById('highlightPre');
   const lineNumbers = document.getElementById('lineNumbers');
+  
   const previewFrame = document.getElementById('previewFrame');
   const previewUrlLabel = document.getElementById('previewUrlLabel');
   const btnReloadPreview = document.getElementById('btnReloadPreview');
   const pdfFrame = document.getElementById('pdfFrame');
-  
+
   const filePathLabel = document.getElementById('filePathLabel');
   const saveStatusIndicator = document.getElementById('saveStatusIndicator');
   const editorStatsLabel = document.getElementById('editorStatsLabel');
@@ -33,9 +36,24 @@ document.addEventListener('DOMContentLoaded', () => {
   let originalContent = '';
   let isDirty = false;
   let allFiles = [];
+  let currentViewMode = 'code'; // 'code' | 'preview' | 'pdf'
+  let lastTextFile = null;
+
+  // Mapa de extensiones a clases de Prism
+  const PRISM_LANG_MAP = {
+    '.html': 'language-markup',
+    '.htm': 'language-markup',
+    '.svg': 'language-markup',
+    '.css': 'language-css',
+    '.js': 'language-javascript',
+    '.json': 'language-json',
+    '.py': 'language-python',
+    '.md': 'language-markdown',
+    '.txt': 'language-none'
+  };
 
   // ==========================================================
-  // GESTIÓN Y SINCRONIZACIÓN DE TEMA
+  // SINCRONIZACIÓN DE TEMA
   // ==========================================================
   function updateThemeDisplay() {
     const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -46,6 +64,55 @@ document.addEventListener('DOMContentLoaded', () => {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateThemeDisplay);
   }
   updateThemeDisplay();
+
+  // ==========================================================
+  // GESTIÓN DE NÚMEROS DE LÍNEA Y RESALTADO DE SINTAXIS
+  // ==========================================================
+  function updateLineNumbers() {
+    const lines = (codeEditor.value || '').split('\n').length;
+    let numbersHtml = '';
+    for (let i = 1; i <= lines; i++) {
+      numbersHtml += i + '\n';
+    }
+    lineNumbers.textContent = numbersHtml;
+  }
+
+  function updateHighlight() {
+    const code = codeEditor.value || '';
+    const ext = currentFile ? (currentFile.ext || '').toLowerCase() : '';
+    const langClass = PRISM_LANG_MAP[ext] || 'language-none';
+    
+    highlightCode.className = langClass;
+
+    if (window.Prism && langClass !== 'language-none') {
+      const langKey = langClass.replace('language-', '');
+      const grammar = Prism.languages[langKey];
+      if (grammar) {
+        highlightCode.innerHTML = Prism.highlight(code, grammar, langKey) + '\n';
+      } else {
+        highlightCode.textContent = code + '\n';
+      }
+    } else {
+      highlightCode.textContent = code + '\n';
+    }
+
+    updateLineNumbers();
+    updateStats();
+  }
+
+  function updateStats() {
+    const text = codeEditor.value || '';
+    const lines = text.split('\n').length;
+    const chars = text.length;
+    editorStatsLabel.textContent = `Líneas: ${lines} | Caracteres: ${chars}`;
+  }
+
+  // Sincronizar scroll entre textarea, capa de sintaxis y gutter
+  codeEditor.addEventListener('scroll', () => {
+    highlightPre.scrollTop = codeEditor.scrollTop;
+    highlightPre.scrollLeft = codeEditor.scrollLeft;
+    lineNumbers.scrollTop = codeEditor.scrollTop;
+  });
 
   // ==========================================================
   // CARGA Y EXPLORACIÓN DE ARCHIVOS
@@ -59,138 +126,151 @@ document.addEventListener('DOMContentLoaded', () => {
 
       fileSelect.innerHTML = '';
       if (allFiles.length === 0) {
-        fileSelect.innerHTML = '<option value="" disabled selected>No se encontraron archivos HTML/CSS/PDF</option>';
+        fileSelect.innerHTML = '<option value="" disabled selected>No se encontraron archivos admitidos</option>';
         return;
       }
 
-      // Agrupar archivos por tipo para orden amigable
-      const htmlFiles = allFiles.filter(f => f.ext === '.html' || f.ext === '.htm');
-      const cssFiles = allFiles.filter(f => f.ext === '.css');
-      const pdfFiles = allFiles.filter(f => f.ext === '.pdf');
-      const codeFiles = allFiles.filter(f => !['.html', '.htm', '.css', '.pdf'].includes(f.ext));
+      // Ordenar: HTML y PDF primero, luego CSS, JS, Python, etc.
+      allFiles.sort((a, b) => {
+        const order = { '.html': 1, '.pdf': 2, '.css': 3, '.js': 4, '.py': 5 };
+        const orderA = order[a.ext] || 99;
+        const orderB = order[b.ext] || 99;
+        if (orderA !== orderB) return orderA - orderB;
+        return a.relPath.localeCompare(b.relPath);
+      });
 
-      function appendGroup(label, list) {
-        if (list.length === 0) return;
-        const optgroup = document.createElement('optgroup');
-        optgroup.label = label;
-        list.forEach(f => {
-          const opt = document.createElement('option');
-          opt.value = f.fullPath;
-          opt.textContent = `${f.relPath}`;
-          optgroup.appendChild(opt);
-        });
-        fileSelect.appendChild(optgroup);
-      }
+      allFiles.forEach(file => {
+        const opt = document.createElement('option');
+        opt.value = file.fullPath;
+        const icon = file.ext === '.pdf' ? '📄' : (file.ext === '.html' ? '🌐' : '💻');
+        opt.textContent = `${icon} ${file.relPath}`;
+        fileSelect.appendChild(opt);
+      });
 
-      appendGroup('🌐 Archivos Web (HTML)', htmlFiles);
-      appendGroup('🎨 Hojas de Estilos (CSS)', cssFiles);
-      appendGroup('📄 Documentos (PDF)', pdfFiles);
-      appendGroup('💻 Archivos de Código / Script', codeFiles);
-
-      // Si hay un archivo actualmente abierto, mantenerlo seleccionado
-      if (currentFile) {
-        const found = allFiles.find(f => f.fullPath === currentFile.fullPath);
-        if (found) {
-          fileSelect.value = found.fullPath;
-          return;
-        }
-      }
-
-      // Priorizar HTML o CSS, luego código general, luego PDF
-      const defaultToOpen = htmlFiles[0] || cssFiles[0] || codeFiles[0] || pdfFiles[0];
-      if (defaultToOpen) {
-        fileSelect.value = defaultToOpen.fullPath;
-        openFile(defaultToOpen);
+      // Si no hay archivo abierto, abrir el primero disponible
+      if (!currentFile && allFiles.length > 0) {
+        loadFile(allFiles[0]);
+      } else if (currentFile) {
+        // Mantener selección actual
+        fileSelect.value = currentFile.fullPath;
       }
     } catch (err) {
-      console.error('[Workspace Studio] Error al listar archivos:', err);
+      console.error('[Workspace Studio] Error al cargar lista de archivos:', err);
       fileSelect.innerHTML = '<option value="" disabled selected>Error al cargar archivos</option>';
     }
   }
 
-  // ==========================================================
-  // ABRIR ARCHIVO SELECCIONADO
-  // ==========================================================
-  async function openFile(file) {
-    if (isDirty && currentFile) {
-      const confirmDiscard = confirm(`Tienes cambios sin guardar en "${currentFile.name}". ¿Deseas descartarlos y cambiar de archivo?`);
+  // Cargar un archivo específico
+  async function loadFile(fileItem) {
+    if (isDirty) {
+      const confirmDiscard = confirm('Hay modificaciones sin guardar en el archivo actual. ¿Deseas descartar los cambios?');
       if (!confirmDiscard) {
-        fileSelect.value = currentFile.fullPath;
+        fileSelect.value = currentFile ? currentFile.fullPath : '';
         return;
       }
     }
 
-    currentFile = file;
-    filePathLabel.textContent = file.relPath || file.name;
-    const isPdf = file.ext === '.pdf';
-    const isHtml = file.ext === '.html' || file.ext === '.htm';
+    currentFile = fileItem;
+    fileSelect.value = fileItem.fullPath;
+    filePathLabel.textContent = fileItem.relPath;
+    setDirty(false);
 
-    if (isPdf) {
-      // Modo PDF
-      tabPdf.style.display = 'inline-block';
-      tabPreview.style.display = 'none';
-      switchTab('pdf');
-      
-      pdfFrame.src = `/api/file?path=${encodeURIComponent(file.fullPath)}&raw=1`;
+    const ext = (fileItem.ext || '').toLowerCase();
+
+    // Archivo PDF
+    if (ext === '.pdf') {
       btnSave.style.display = 'none';
-      setCleanState();
-      editorStatsLabel.textContent = `PDF: ${(file.size / 1024).toFixed(1)} KB`;
+      setMode('pdf');
+      const pdfUrl = `/api/file?path=${encodeURIComponent(fileItem.fullPath)}&raw=1`;
+      pdfFrame.src = pdfUrl;
+      editorStatsLabel.textContent = 'Documento PDF (Solo lectura)';
       return;
     }
 
-    // Modo Código / HTML
-    tabPdf.style.display = 'none';
-    tabPreview.style.display = isHtml ? 'inline-block' : 'none';
+    // Archivo de texto/código
+    lastTextFile = fileItem;
     btnSave.style.display = 'flex';
 
     try {
-      const res = await fetch(`/api/file?path=${encodeURIComponent(file.fullPath)}`);
+      const res = await fetch(`/api/file?path=${encodeURIComponent(fileItem.fullPath)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      
-      originalContent = data.content || '';
-      codeEditor.value = originalContent;
-      updateLineNumbers();
-      updateStats();
-      setCleanState();
 
-      if (isHtml) {
-        previewFrame.src = `/live-view?path=${encodeURIComponent(file.fullPath)}`;
-        previewUrlLabel.textContent = `🌐 Vista en vivo: ${file.name}`;
-      }
+      originalContent = data.content;
+      codeEditor.value = data.content;
+      updateHighlight();
 
-      // Si estábamos en pestaña PDF y ahora abrimos código, cambiar a código
-      if (tabPdf.classList.contains('active')) {
-        switchTab('code');
+      // Si el archivo es HTML y estamos en modo vista previa, recargar vista previa
+      if (currentViewMode === 'preview') {
+        renderLivePreview();
+      } else {
+        setMode('code');
       }
     } catch (err) {
-      console.error('[Workspace Studio] Error al abrir archivo:', err);
+      console.error('[Workspace Studio] Error al leer archivo:', err);
       alert('Error al leer el archivo: ' + err.message);
     }
   }
 
   // ==========================================================
-  // CONMUTACIÓN DE PESTAÑAS (CÓDIGO / NAVEGADOR / PDF)
+  // CAMBIO DINÁMICO DE MODO (CÓDIGO <-> VISTA WEB / PDF)
   // ==========================================================
-  function switchTab(tabName) {
-    [tabCode, tabPreview, tabPdf].forEach(t => t.classList.remove('active'));
-    [viewCode, viewPreview, viewPdf].forEach(v => v.classList.remove('active'));
+  function setMode(mode) {
+    currentViewMode = mode;
 
-    if (tabName === 'code') {
-      tabCode.classList.add('active');
+    viewCode.classList.remove('active');
+    viewPreview.classList.remove('active');
+    viewPdf.classList.remove('active');
+    btnToggleView.classList.remove('active-preview');
+
+    if (mode === 'code') {
       viewCode.classList.add('active');
-      codeEditor.focus();
-    } else if (tabName === 'preview') {
-      tabPreview.classList.add('active');
+      toggleIcon.textContent = '🌐';
+      toggleText.textContent = 'Vista web';
+      btnToggleView.title = 'Cambiar a vista en navegador';
+      btnToggleView.style.display = (currentFile && currentFile.ext === '.html') ? 'flex' : (currentFile && currentFile.ext === '.pdf' ? 'none' : 'flex');
+      setTimeout(() => codeEditor.focus(), 50);
+    } else if (mode === 'preview') {
       viewPreview.classList.add('active');
-    } else if (tabName === 'pdf') {
-      tabPdf.classList.add('active');
+      btnToggleView.classList.add('active-preview');
+      toggleIcon.textContent = '💻';
+      toggleText.textContent = 'Ver código';
+      btnToggleView.title = 'Regresar al editor de código';
+      renderLivePreview();
+    } else if (mode === 'pdf') {
       viewPdf.classList.add('active');
+      toggleIcon.textContent = '💻';
+      toggleText.textContent = 'Ver código';
+      btnToggleView.title = 'Volver al código';
+      btnToggleView.style.display = 'flex';
     }
   }
 
-  tabCode.addEventListener('click', () => switchTab('code'));
-  tabPreview.addEventListener('click', () => switchTab('preview'));
-  tabPdf.addEventListener('click', () => switchTab('pdf'));
+  function toggleView() {
+    if (currentViewMode === 'code') {
+      if (currentFile && currentFile.ext === '.pdf') {
+        setMode('pdf');
+      } else {
+        setMode('preview');
+      }
+    } else {
+      // Regresar a código
+      if (currentFile && currentFile.ext === '.pdf' && lastTextFile) {
+        loadFile(lastTextFile);
+      } else {
+        setMode('code');
+      }
+    }
+  }
+
+  btnToggleView.addEventListener('click', toggleView);
+
+  // Renderizar vista previa en vivo
+  function renderLivePreview() {
+    if (!currentFile) return;
+    previewUrlLabel.textContent = `🌐 Vista en vivo: ${currentFile.relPath}`;
+    previewFrame.src = `/live-view?path=${encodeURIComponent(currentFile.fullPath)}`;
+  }
 
   btnReloadPreview.addEventListener('click', () => {
     if (previewFrame.src) {
@@ -199,94 +279,28 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ==========================================================
-  // EDITOR DE CÓDIGO Y NÚMEROS DE LÍNEA
+  // GUARDAR ARCHIVO
   // ==========================================================
-  function updateLineNumbers() {
-    const lines = codeEditor.value.split('\n').length;
-    let numbersStr = '';
-    for (let i = 1; i <= lines; i++) {
-      numbersStr += i + '\n';
-    }
-    lineNumbers.textContent = numbersStr;
-  }
-
-  function updateStats() {
-    const text = codeEditor.value;
-    const lines = text.split('\n').length;
-    const chars = text.length;
-    editorStatsLabel.textContent = `Líneas: ${lines} | Caracteres: ${chars}`;
-  }
-
-  codeEditor.addEventListener('input', () => {
-    updateLineNumbers();
-    updateStats();
-    if (codeEditor.value !== originalContent) {
-      setDirtyState();
+  function setDirty(dirty) {
+    isDirty = dirty;
+    if (dirty) {
+      btnSave.classList.add('is-dirty');
+      unsavedDot.style.display = 'block';
+      saveStatusIndicator.textContent = '● Modificado (sin guardar)';
+      saveStatusIndicator.className = 'status-dirty';
     } else {
-      setCleanState();
+      btnSave.classList.remove('is-dirty');
+      unsavedDot.style.display = 'none';
+      saveStatusIndicator.textContent = '✓ Sincronizado';
+      saveStatusIndicator.className = 'status-clean';
     }
-  });
-
-  // Sincronizar scroll entre editor y números de línea
-  codeEditor.addEventListener('scroll', () => {
-    lineNumbers.scrollTop = codeEditor.scrollTop;
-  });
-
-  // Manejo de indentación con Tab
-  codeEditor.addEventListener('keydown', (e) => {
-    // Atajo Guardar (Ctrl + S)
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-      e.preventDefault();
-      saveChanges();
-      return;
-    }
-
-    // Atajo Alternar Código / Navegador (Ctrl + P)
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
-      e.preventDefault();
-      if (tabPreview.style.display !== 'none') {
-        if (tabCode.classList.contains('active')) {
-          switchTab('preview');
-        } else {
-          switchTab('code');
-        }
-      }
-      return;
-    }
-
-    // Tabulación inteligente con 2 espacios
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const start = codeEditor.selectionStart;
-      const end = codeEditor.selectionEnd;
-      codeEditor.value = codeEditor.value.substring(0, start) + '  ' + codeEditor.value.substring(end);
-      codeEditor.selectionStart = codeEditor.selectionEnd = start + 2;
-      updateLineNumbers();
-      setDirtyState();
-    }
-  });
-
-  // ==========================================================
-  // ESTADOS DE GUARDADO Y PERSISTENCIA
-  // ==========================================================
-  function setCleanState() {
-    isDirty = false;
-    saveStatusIndicator.textContent = '✓ Sincronizado';
-    saveStatusIndicator.className = 'status-clean';
   }
 
-  function setDirtyState() {
-    isDirty = true;
-    saveStatusIndicator.textContent = '● Cambios sin guardar';
-    saveStatusIndicator.className = 'status-dirty';
-  }
-
-  async function saveChanges() {
+  async function saveCurrentFile() {
     if (!currentFile || currentFile.ext === '.pdf') return;
 
     const contentToSave = codeEditor.value;
-    const saveBtnText = btnSave.querySelector('.btn-text');
-    saveBtnText.textContent = 'Guardando...';
+    saveStatusIndicator.textContent = 'Guardando...';
 
     try {
       const res = await fetch('/api/save', {
@@ -298,48 +312,130 @@ document.addEventListener('DOMContentLoaded', () => {
         })
       });
 
-      const data = await res.json();
-      if (data.success) {
-        originalContent = contentToSave;
-        setCleanState();
-
-        // Retroalimentación visual en botón
-        btnSave.classList.add('saved');
-        saveBtnText.textContent = '✓ Guardado';
-        setTimeout(() => {
-          btnSave.classList.remove('saved');
-          saveBtnText.textContent = 'Guardar cambios';
-        }, 1200);
-
-        // Si el archivo editado es HTML o CSS, refrescar la vista previa
-        if (currentFile.ext === '.html' || currentFile.ext === '.htm' || currentFile.ext === '.css') {
-          if (previewFrame.src) {
-            previewFrame.src = previewFrame.src;
-          }
-        }
-      } else {
-        throw new Error(data.error || 'Error desconocido al guardar');
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || 'Fallo desconocido al guardar');
       }
+
+      originalContent = contentToSave;
+      setDirty(false);
+      saveStatusIndicator.textContent = '✓ Guardado con éxito';
+      saveStatusIndicator.className = 'status-clean';
+
+      // Feedback visual en el botón de guardar
+      btnSave.style.transform = 'scale(0.9)';
+      setTimeout(() => { btnSave.style.transform = ''; }, 150);
+
+      // Si está activa la vista previa, se actualizará automáticamente por Hot Reload
     } catch (err) {
-      console.error('[Workspace Studio] Error al guardar:', err);
-      alert('Error al guardar cambios: ' + err.message);
-      saveBtnText.textContent = 'Guardar cambios';
+      console.error('[Workspace Studio] Error al guardar archivo:', err);
+      saveStatusIndicator.textContent = '✗ Error al guardar';
+      saveStatusIndicator.className = 'status-dirty';
+      alert('No se pudo guardar el archivo: ' + err.message);
     }
   }
 
-  btnSave.addEventListener('click', saveChanges);
+  btnSave.addEventListener('click', saveCurrentFile);
 
-  fileSelect.addEventListener('change', () => {
-    const selectedPath = fileSelect.value;
-    const file = allFiles.find(f => f.fullPath === selectedPath);
-    if (file) {
-      openFile(file);
+  // ==========================================================
+  // DETECCIÓN DE CAMBIOS Y ATAJOS ESTILO VS CODE
+  // ==========================================================
+  codeEditor.addEventListener('input', () => {
+    updateHighlight();
+    const hasChanged = codeEditor.value !== originalContent;
+    setDirty(hasChanged);
+  });
+
+  codeEditor.addEventListener('keydown', (e) => {
+    // Ctrl + S (o Cmd + S en Mac): Guardar
+    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+      e.preventDefault();
+      saveCurrentFile();
+      return;
+    }
+
+    // Tab y Shift + Tab (Indentación inteligente como en VS Code)
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const start = codeEditor.selectionStart;
+      const end = codeEditor.selectionEnd;
+      const value = codeEditor.value;
+      const indentSize = (currentFile && currentFile.ext === '.py') ? 4 : 2;
+      const indentStr = ' '.repeat(indentSize);
+
+      if (!e.shiftKey) {
+        // Insertar indentación
+        if (start === end) {
+          codeEditor.value = value.substring(0, start) + indentStr + value.substring(end);
+          codeEditor.selectionStart = codeEditor.selectionEnd = start + indentSize;
+        } else {
+          // Bloque de múltiples líneas
+          const startLineIndex = value.lastIndexOf('\n', start - 1) + 1;
+          const endLineIndex = value.indexOf('\n', end);
+          const endPos = endLineIndex === -1 ? value.length : endLineIndex;
+          const selectedText = value.substring(startLineIndex, endPos);
+          const indentedText = selectedText.split('\n').map(line => indentStr + line).join('\n');
+          codeEditor.value = value.substring(0, startLineIndex) + indentedText + value.substring(endPos);
+          codeEditor.selectionStart = start + indentSize;
+          codeEditor.selectionEnd = end + (indentedText.length - selectedText.length);
+        }
+      } else {
+        // Shift + Tab: Des-indentar
+        const startLineIndex = value.lastIndexOf('\n', start - 1) + 1;
+        const endLineIndex = value.indexOf('\n', end);
+        const endPos = endLineIndex === -1 ? value.length : endLineIndex;
+        const selectedText = value.substring(startLineIndex, endPos);
+        const unindentedText = selectedText.split('\n').map(line => {
+          if (line.startsWith(indentStr)) return line.substring(indentSize);
+          if (line.startsWith(' ')) return line.replace(/^ +/, '');
+          return line;
+        }).join('\n');
+        codeEditor.value = value.substring(0, startLineIndex) + unindentedText + value.substring(endPos);
+        codeEditor.selectionStart = Math.max(startLineIndex, start - indentSize);
+        codeEditor.selectionEnd = Math.max(startLineIndex, end - (selectedText.length - unindentedText.length));
+      }
+
+      updateHighlight();
+      setDirty(codeEditor.value !== originalContent);
+      return;
+    }
+
+    // Enter inteligente (conservar la indentación de la línea previa)
+    if (e.key === 'Enter') {
+      const start = codeEditor.selectionStart;
+      const value = codeEditor.value;
+      const lastLineStart = value.lastIndexOf('\n', start - 1) + 1;
+      const lastLine = value.substring(lastLineStart, start);
+      const matchIndent = lastLine.match(/^[ \t]+/);
+      if (matchIndent) {
+        e.preventDefault();
+        const indent = matchIndent[0];
+        codeEditor.value = value.substring(0, start) + '\n' + indent + value.substring(start);
+        codeEditor.selectionStart = codeEditor.selectionEnd = start + 1 + indent.length;
+        updateHighlight();
+        setDirty(codeEditor.value !== originalContent);
+      }
     }
   });
 
-  btnRefreshFiles.addEventListener('click', () => {
-    loadFiles();
+  // Atajo global Ctrl + S
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+      e.preventDefault();
+      saveCurrentFile();
+    }
   });
+
+  // Eventos de selección y actualización
+  fileSelect.addEventListener('change', () => {
+    const selectedPath = fileSelect.value;
+    const item = allFiles.find(f => f.fullPath === selectedPath);
+    if (item) {
+      loadFile(item);
+    }
+  });
+
+  btnRefreshFiles.addEventListener('click', loadFiles);
 
   // Inicialización
   loadFiles();
