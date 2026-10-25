@@ -5,6 +5,11 @@ Todas las novedades notables de este proyecto están documentadas en este archiv
 ## [v1.0.0] - 2026-10-24
 
 ### ✨ Novedades
+- **Tipografía e Iconografía Oficial de Antigravity / VS Code**:
+  - Incorporación de las fuentes oficiales **Codicons** (`@vscode/codicons`) para todos los botones de acción (`codicon-save`, `codicon-refresh`, `codicon-close`, `codicon-menu`, `codicon-browser`, etc.).
+  - Integración del tema oficial **Seti UI** (`vs-seti-icon-theme` y fuente `seti.woff`) para la representación pixel-perfect de archivos (`.html`, `.css`, `.js`, `.py`, `.pdf`, `.json`, etc.).
+  - Fondo oscuro de ventana, editor y paneles sincronizado al negro mate `#121212` idéntico a `openFile` de Antigravity 2.0.
+  - Tipografías oficiales de interfaz (`-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`) y código (`'Cascadia Code', 'Fira Code', Consolas, monospace`), preservando la colorimetría de sintaxis existente.
 - **Editor manual de código HTML/CSS**:
   - Área de edición con números de línea y soporte de tabulaciones inteligentes con <kbd>Tab</kbd>.
   - Botón interactivo de guardado y atajo de teclado universal <kbd>Ctrl</kbd> + <kbd>S</kbd>.

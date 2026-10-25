@@ -82,91 +82,86 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ==========================================================
-  // BIBLIOTECA DE ICONOS OFICIALES DE ANTIGRAVITY / VS CODE
+  // BIBLIOTECA DE ICONOS OFICIALES DE SETI UI & ANTIGRAVITY
+  // Basado en vs-seti-icon-theme y la fuente seti.woff
   // ==========================================================
-  function getFileIconSvg(ext) {
-    const e = (ext || '').toLowerCase();
+  function getSetiIconHtml(filename, ext) {
+    const fn = (filename || '').toLowerCase();
+    const e = (ext || (filename ? '.' + filename.split('.').pop() : '')).toLowerCase();
 
-    // 1. HTML / HTM (Icono </> naranja oficial como en la captura openFile)
-    if (e === '.html' || e === '.htm') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="#e44d26">
-          <path d="M4.854 4.146a.5.5 0 0 1 0 .708L1.707 8l3.147 3.146a.5.5 0 0 1-.708.708l-3.5-3.5a.5.5 0 0 1 0-.708l3.5-3.5a.5.5 0 0 1 .708 0zm6.292 0a.5.5 0 0 0 0 .708L14.293 8l-3.147 3.146a.5.5 0 0 0 .708.708l3.5-3.5a.5.5 0 0 0 0-.708l-3.5-3.5a.5.5 0 0 0-.708 0zM7.5 3h1l-2 10h-1l2-10z"/>
-        </svg>
-      `;
+    // 1. Coincidencias específicas por nombre de archivo
+    if (fn === 'readme.md' || fn === 'readme.txt' || fn === 'readme') {
+      return '<span class="seti-icon" style="color: #519aba;">\uE04D</span>'; // _info
+    }
+    if (fn === 'changelog.md' || fn === 'changelog.txt' || fn === 'changelog') {
+      return '<span class="seti-icon" style="color: #519aba;">\uE012</span>'; // _clock
+    }
+    if (fn.startsWith('license') || fn.startsWith('licence')) {
+      return '<span class="seti-icon" style="color: #cbcb41;">\uE05A</span>'; // _license
+    }
+    if (fn === 'package.json' || fn === 'tsconfig.json') {
+      return '<span class="seti-icon" style="color: #cbcb41;">\uE055</span>'; // _json
     }
 
-    // 2. CSS (Escudo / símbolo azul)
-    if (e === '.css') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="#42a5f5">
-          <path fill-rule="evenodd" d="M2.5 1.5L3.7 13.5 8 15l4.3-1.5 1.2-12H2.5zm8.9 3.2l-.2 1.6H5.4l.2 1.5h5.5l-.5 4.8-2.6.8-2.6-.8-.2-2.4h1.5l.1 1.2 1.2.4 1.2-.4.2-2.1H4l-.5-4.6h7.9z"/>
-        </svg>
-      `;
+    // 2. Coincidencias por extensión (vs-seti-icon-theme oficial)
+    switch (e) {
+      case '.html':
+      case '.htm':
+        return '<span class="seti-icon" style="color: #e37933;">\uE048</span>'; // _html_3 (<> naranja oficial Antigravity)
+      case '.css':
+      case '.scss':
+      case '.less':
+        return '<span class="seti-icon" style="color: #519aba;">\uE01D</span>'; // _css (azul)
+      case '.js':
+      case '.mjs':
+      case '.cjs':
+        return '<span class="seti-icon" style="color: #cbcb41;">\uE051</span>'; // _javascript (amarillo)
+      case '.ts':
+        return '<span class="seti-icon" style="color: #519aba;">\uE099</span>'; // _typescript
+      case '.py':
+        return '<span class="seti-icon" style="color: #519aba;">\uE07B</span>'; // _python (azul serpiente)
+      case '.pdf':
+        return '<span class="seti-icon" style="color: #cc3e44;">\uE06D</span>'; // _pdf (rojo)
+      case '.json':
+        return '<span class="seti-icon" style="color: #cbcb41;">\uE055</span>'; // _json
+      case '.md':
+      case '.markdown':
+        return '<span class="seti-icon" style="color: #519aba;">\uE060</span>'; // _markdown
+      case '.svg':
+        return '<span class="seti-icon" style="color: #a074c4;">\uE091</span>'; // _svg
+      case '.png':
+      case '.jpg':
+      case '.jpeg':
+      case '.gif':
+      case '.webp':
+      case '.ico':
+      case '.bmp':
+        return '<span class="seti-icon" style="color: #a074c4;">\uE04C</span>'; // _image (morado)
+      case '.zip':
+      case '.tar':
+      case '.gz':
+      case '.7z':
+      case '.rar':
+        return '<span class="seti-icon" style="color: #6d8086;">\uE0A9</span>'; // _zip_1
+      case '.xml':
+        return '<span class="seti-icon" style="color: #e37933;">\uE0A5</span>'; // _xml
+      case '.yaml':
+      case '.yml':
+        return '<span class="seti-icon" style="color: #a074c4;">\uE0A7</span>'; // _yml
+      case '.sh':
+      case '.bash':
+      case '.zsh':
+        return '<span class="seti-icon" style="color: #8dc149;">\uE089</span>'; // _shell
+      case '.sql':
+        return '<span class="seti-icon" style="color: #f55385;">\uE022</span>'; // _db
+      case '.txt':
+      case '.log':
+      case '.conf':
+      case '.ini':
+        return '<span class="seti-icon" style="color: #6d8086;">\uE019</span>'; // _config
+      default:
+        return '<span class="seti-icon" style="color: #d4d7d6;">\uE023</span>'; // _default
     }
-
-    // 3. JavaScript (JS amarillo)
-    if (e === '.js') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14">
-          <rect width="16" height="16" rx="2" fill="#f7df1e"/>
-          <path fill="#000" d="M4 11.5c.5.4 1.1.7 1.8.7 1 0 1.6-.5 1.6-1.5v-4.7H6v4.6c0 .4-.2.6-.6.6-.3 0-.6-.1-.8-.3l-.6.6zm4.9-.8c.5.3 1.1.6 1.8.6.9 0 1.5-.4 1.5-1.1 0-.7-.5-.9-1.3-1.3-1.1-.4-1.7-1.7-1.9 0-1.1.9-1.9 2.2-1.9.7 0 1.3.2 1.7.5l-.4.9c-.3-.3-.8-.4-1.3-.4-.7 0-1.2.4-1.2.9 0 .5.4.8 1.2 1.1 1.1.5 1.9 1 1.9 2 0 1.2-.9 2-2.5 2-.8 0-1.5-.3-2-.7l.5-.8z"/>
-        </svg>
-      `;
-    }
-
-    // 4. Python (Serpientes azul y amarilla oficiales)
-    if (e === '.py') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14">
-          <path fill="#3776ab" d="M8 1.3c-2.1 0-3.4.5-3.4 1.5v1.2h3.5v.5H3c-1.3 0-2.3 1-2.3 2.5 0 1.5.9 2.5 2.3 2.5h.9v-1.1c0-1.4 1.1-2.5 2.5-2.5h3.4c1.1 0 2-.9 2-2V2.8C11.8 1.8 10.4 1.3 8 1.3zm-1 1c.3 0 .6.3.6.6s-.3.6-.6.6-.6-.3-.6-.6.3-.6.6-.6z"/>
-          <path fill="#ffd343" d="M8 14.7c2.1 0 3.4-.5 3.4-1.5V12H7.9v-.5H13c1.3 0 2.3-1 2.3-2.5 0-1.5-.9-2.5-2.3-2.5h-.9v1.1c0 1.4-1.1 2.5-2.5 2.5H6.2c-1.1 0-2 .9-2 2v1.6c0 1 1.4 1.5 3.8 1.5zm1-1c-.3 0-.6-.3-.6-.6s.3-.6.6-.6.6.3.6.6-.3.6-.6.6z"/>
-        </svg>
-      `;
-    }
-
-    // 5. PDF (Documento PDF rojo oficial)
-    if (e === '.pdf') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="#e53935">
-          <path fill-rule="evenodd" d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5L14 4.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5h-2zM5.5 8h1.2c.7 0 1.1.3 1.1.9 0 .6-.4.9-1.1.9H6.3v1.2H5.5V8zm.8 1.2h.4c.3 0 .5-.1.5-.3s-.2-.3-.5-.3h-.4v.6zm2.7-1.2h1.2c.8 0 1.3.4 1.3 1.5 0 1.1-.5 1.5-1.3 1.5H9V8zm.8 2.4h.4c.4 0 .7-.2.7-.9s-.3-.9-.7-.9h-.4v1.8z"/>
-        </svg>
-      `;
-    }
-
-    // 6. JSON (Llaves doradas)
-    if (e === '.json') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="#cbcb41">
-          <path d="M4 2h1.5v1.5H4v3c0 .8-.7 1.5-1.5 1.5.8 0 1.5.7 1.5 1.5v3h1.5V14H4c-.8 0-1.5-.7-1.5-1.5v-2.3c0-.4-.3-.7-.7-.7v-1c.4 0 .7-.3.7-.7V3.5C2.5 2.7 3.2 2 4 2zm8 0c.8 0 1.5.7 1.5 1.5v2.3c0 .4.3.7.7.7v1c-.4 0-.7.3-.7.7v2.3c0 .8-.7 1.5-1.5 1.5h-1.5v-1.5H12v-3c0-.8.7-1.5 1.5-1.5-.8 0-1.5-.7-1.5-1.5v-3H10.5V2H12z"/>
-        </svg>
-      `;
-    }
-
-    // 7. Markdown (Icono M y flecha)
-    if (e === '.md') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="#42a5f5">
-          <path fill-rule="evenodd" d="M1 3.5A1.5 1.5 0 0 1 2.5 2h11A1.5 1.5 0 0 1 15 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 12.5v-9zM2.5 3a.5.5 0 0 0-.5.5v9a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5v-9a.5.5 0 0 0-.5-.5h-11zM3 11V5h1.5l1.5 2 1.5-2H9v6H7.5V7.5L6 9.5 4.5 7.5V11H3zm8-2.5V5h1.5v3.5H14L12 11 10 8.5h1z"/>
-        </svg>
-      `;
-    }
-
-    // 8. Imágenes (.png, .jpg, .svg)
-    if (e === '.png' || e === '.jpg' || e === '.svg') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="#b39ddb">
-          <path fill-rule="evenodd" d="M14 2H2a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1zM2 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2H2zm11 11H3l3.5-4.5 2.5 3 2-2.5 2 4zm-7.5-6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/>
-        </svg>
-      `;
-    }
-
-    // 9. Genérico / Texto
-    return `
-      <svg viewBox="0 0 16 16" width="14" height="14" fill="#90a4ae">
-        <path fill-rule="evenodd" d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5L14 4.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5h-2zM5 8h6v1H5V8zm0 2h6v1H5v-1z"/>
-      </svg>
-    `;
   }
 
   // ==========================================================
@@ -199,9 +194,9 @@ document.addEventListener('DOMContentLoaded', () => {
       html += `<span class="breadcrumb-segment">${seg}</span><span class="breadcrumb-sep">›</span>`;
     });
 
-    const iconSvg = getFileIconSvg(fileItem.ext);
+    const iconHtml = getSetiIconHtml(fileItem.name, fileItem.ext);
     html += `
-      <span class="file-icon-slot">${iconSvg}</span>
+      <span class="file-icon-slot">${iconHtml}</span>
       <span class="path-filename">${fileName}</span>
     `;
 
@@ -228,9 +223,9 @@ document.addEventListener('DOMContentLoaded', () => {
         item.classList.add('active');
       }
 
-      const iconSvg = getFileIconSvg(file.ext);
+      const iconHtml = getSetiIconHtml(file.name, file.ext);
       item.innerHTML = `
-        <span class="explorer-item-icon">${iconSvg}</span>
+        <span class="explorer-item-icon">${iconHtml}</span>
         <span class="explorer-item-name" title="${file.fullPath}">${file.name}</span>
       `;
 
@@ -568,21 +563,13 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (mode === 'code') {
       viewCode.classList.add('active');
       btnToggleView.setAttribute('data-tooltip', 'Vista previa en navegador');
-      toggleIconSlot.innerHTML = `
-        <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor">
-          <path fill-rule="evenodd" clip-rule="evenodd" d="M1 2.5a.5.5 0 0 1 .5-.5h13a.5.5 0 0 1 .5.5v11a.5.5 0 0 1-.5.5h-13a.5.5 0 0 1-.5-.5v-11zM2 3v2h12V3H2zm0 3v7h12V6H2zm3 2a.5.5 0 0 0 0 1h6a.5.5 0 0 0 0-1H5zm0 2.5a.5.5 0 0 0 0 1h4a.5.5 0 0 0 0-1H5z"/>
-        </svg>
-      `;
+      toggleIconSlot.innerHTML = '<i class="codicon codicon-browser"></i>';
       setTimeout(() => codeEditor.focus(), 50);
     } else if (mode === 'preview') {
       viewPreview.classList.add('active');
       btnToggleView.classList.add('active-preview');
       btnToggleView.setAttribute('data-tooltip', 'Ver código');
-      toggleIconSlot.innerHTML = `
-        <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor">
-          <path fill-rule="evenodd" clip-rule="evenodd" d="M4.854 4.146a.5.5 0 0 1 0 .708L1.707 8l3.147 3.146a.5.5 0 0 1-.708.708l-3.5-3.5a.5.5 0 0 1 0-.708l3.5-3.5a.5.5 0 0 1 .708 0zm6.292 0a.5.5 0 0 0 0 .708L14.293 8l-3.147 3.146a.5.5 0 0 0 .708.708l3.5-3.5a.5.5 0 0 0 0-.708l-3.5-3.5a.5.5 0 0 0-.708 0zm-4.72 9.47l3-11 .948.258-3 11-.948-.258z"/>
-        </svg>
-      `;
+      toggleIconSlot.innerHTML = '<i class="codicon codicon-code"></i>';
       renderLivePreview();
     } else if (mode === 'pdf') {
       viewPdf.classList.add('active');
