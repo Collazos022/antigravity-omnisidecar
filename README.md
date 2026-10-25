@@ -1,10 +1,10 @@
-# 💻 Workspace Studio v1.2.3
+# 💻 Workspace Studio v1.3.0
 
-[![Version](https://img.shields.io/badge/version-v1.2.3-blue.svg)](https://semver.org)
+[![Version](https://img.shields.io/badge/version-v1.3.0-blue.svg)](https://semver.org)
 [![Platform](https://img.shields.io/badge/platform-Antigravity%202.0-orange.svg)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> Suite de desarrollo y visualización para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Permite editar código con **CodeMirror 6** (code folding, soporte Markdown y formateador inteligente de tablas), alternar entre código y vista previa (HTML y Markdown), consultar documentos PDF directamente dentro de la aplicación, explorar carpetas y subcarpetas jerárquicas y ejecutar acciones rápidas de archivo.
+> Suite de desarrollo y visualización para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Permite editar código con **CodeMirror 6** (code folding, soporte Markdown y formateador inteligente de tablas), alternar entre código y vista previa (HTML y Markdown), suite de **edición interactiva de documentos PDF con pdf-lib** (texto, whiteout/corrector, formas, resaltador y firmas PNG), consultar documentos PDF directamente dentro de la aplicación, explorar carpetas y subcarpetas jerárquicas y ejecutar acciones rápidas de archivo.
 
 ---
 
@@ -15,6 +15,7 @@
 | **🚀 CodeMirror 6 Moderno** | Editor modular con plegado de código (*Code Folding*), números de línea, bracket matching, autocierre de etiquetas/llaves y tema dark `#121212`. |
 | **📝 Soporte Completo Markdown (.md)** | Edición con resaltado de sintaxis y vista previa renderizada en vivo con estilos GFM Dark GitHub. |
 | **📊 Editor de Tablas Markdown** | Formateador y alineador automático de tablas estilo `inkdrop-table-editor`, navegación celda a celda con <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> e inserción de filas (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>). |
+| **📑 Suite de Edición de PDFs** | Edición interactiva de documentos `.pdf` con `pdf-lib`: inserción/edición de cajas de texto, corrector blanco (*whiteout*), formas, resaltador, firmas PNG y guardado en disco con <kbd>Ctrl</kbd>+<kbd>S</kbd>. |
 | **📁 Explorador Jerárquico de Carpetas** | Navegación multinivel con plegado y desplegado de directorios (*fold/unfold*), idéntico al toggle sidebar de `openFile`. |
 | **⚡ Acciones Rápidas Horizontales** | Iconos individuales para Copiar contenido, Copiar ruta, Búsqueda (<kbd>Ctrl</kbd>+<kbd>F</kbd>) y Abrir en Explorador de Windows. |
 | **💾 Guardado Directo en Disco** | Botón interactivo de guardado y atajo <kbd>Ctrl</kbd> + <kbd>S</kbd> que actualiza el archivo en el sistema de archivos real. |

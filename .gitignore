@@ -22,3 +22,4 @@ temp/
 *.tmp
 dist/
 *.zip
+archive/

@@ -256,14 +256,14 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // API: Guardar cambios en un archivo
+  // API: Guardar cambios en un archivo de texto/código
   if (pathname === '/api/save' && req.method === 'POST') {
     let body = '';
     req.on('data', chunk => { body += chunk; });
     req.on('end', () => {
       try {
         const data = JSON.parse(body);
-        if (!data.path || typeof data.content !== 'string') {
+        if (!data.path || (typeof data.content !== 'string' && typeof data.base64 !== 'string')) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'Datos de guardado inválidos' }));
           return;
@@ -271,8 +271,12 @@ const server = http.createServer((req, res) => {
 
         const resolved = path.isAbsolute(data.path) ? data.path : path.resolve(getActiveWorkspace(), data.path);
         
-        // Escribir archivo con codificación UTF-8 limpia
-        fs.writeFileSync(resolved, data.content, 'utf8');
+        if (data.base64) {
+          const buf = Buffer.from(data.base64, 'base64');
+          fs.writeFileSync(resolved, buf);
+        } else {
+          fs.writeFileSync(resolved, data.content, 'utf8');
+        }
         lastSaveTimestamp = Date.now();
 
         const stats = fs.statSync(resolved);
@@ -282,6 +286,40 @@ const server = http.createServer((req, res) => {
           path: resolved,
           mtime: stats.mtimeMs,
           message: 'Archivo guardado correctamente'
+        }));
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+    });
+    return;
+  }
+
+  // API: Guardar documento PDF binario compilado con pdf-lib
+  if (pathname === '/api/save-pdf' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body);
+        if (!data.path || !data.base64) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Faltan parámetros requeridos (path o base64)' }));
+          return;
+        }
+
+        const resolved = path.isAbsolute(data.path) ? data.path : path.resolve(getActiveWorkspace(), data.path);
+        const buf = Buffer.from(data.base64, 'base64');
+        fs.writeFileSync(resolved, buf);
+        lastSaveTimestamp = Date.now();
+
+        const stats = fs.statSync(resolved);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+          success: true,
+          path: resolved,
+          mtime: stats.mtimeMs,
+          message: 'Documento PDF guardado correctamente'
         }));
       } catch (err) {
         res.writeHead(500, { 'Content-Type': 'application/json' });

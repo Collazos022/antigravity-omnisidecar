@@ -2,6 +2,25 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.3.0] - 2026-10-25
+
+### ✨ Suite Integral de Edición Interactiva de Documentos PDF
+- **Motor de Edición PDF Autónomo (`pdf-lib`)**:
+  - Incorporación local de `pdf-lib.min.js` (525 KB) sin dependencias nativas externas para manipulación, compilación y renderizado de archivos PDF directamente en el cliente.
+  - Endpoint de servidor `POST /api/save-pdf` para persistencia atómica y segura de buffers binarios modificados en disco local.
+- **Herramientas de Edición Visual**:
+  - **Selector / Cursor (`codicon-cursor`)**: Selección, arrastre (*drag to move*) y redimensión fluida de elementos en tiempo real mediante 4 tiradores angulares (*resize handles*).
+  - **Caja de Texto (`codicon-edit`)**: Inserción de textos con edición en línea directa mediante doble clic, selector de tamaños de tipografía (9 a 32 pt) y paleta de color.
+  - **Corrector Blanco / Whiteout (`codicon-clear-all`)**: Herramienta de arrastre para cubrir y ocultar texto existente o áreas no deseadas con un rectángulo blanco opaco para corrección inmediata.
+  - **Rectángulos y Formas (`codicon-symbol-misc`)**: Dibujo de marcos y rectángulos vectoriales con color personalizable.
+  - **Resaltador (`codicon-paintcan`)**: Resaltado translúcido de pasajes de texto o secciones clave en modo multiplicar (*mix-blend-mode*).
+  - **Firma e Imágenes PNG/JPG (`codicon-file-media`)**: Inserción e incrustación de firmas digitalizadas o imágenes en páginas PDF conservando su proporción de aspecto.
+  - **Eliminación de Elementos (`codicon-trash`)**: Botón contextual y soporte de atajos de teclado <kbd>Delete</kbd> y <kbd>Backspace</kbd> para suprimir la anotación seleccionada.
+- **Flujo de Guardado y Sincronización**:
+  - Habilitación del botón **Guardar** (`codicon-save`) y del atajo global <kbd>Ctrl</kbd> + <kbd>S</kbd> para documentos `.pdf`.
+  - Transformación matemática exacta entre coordenadas DOM de pantalla (origen superior-izquierdo) y coordenadas vectoriales PDF estándar (origen inferior-izquierdo).
+  - Recarga automática del visor `PDF.js` con el nuevo archivo consolidado tras el guardado.
+
 ## [v1.2.3] - 2026-10-25
 
 ### ✨ Mejoras de Interfaz y Usabilidad (UX)

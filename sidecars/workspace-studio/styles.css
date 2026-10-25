@@ -923,10 +923,62 @@ body, html {
 }
 
 .pdf-nav,
-.pdf-zoom {
+.pdf-zoom,
+.pdf-edit-tools {
   display: flex;
   align-items: center;
   gap: 3px;
+}
+
+.pdf-toolbar-sep {
+  width: 1px;
+  height: 16px;
+  background-color: var(--border-color);
+  margin: 0 4px;
+}
+
+.pdf-select {
+  background-color: var(--bg-editor);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 11px;
+  padding: 2px 4px;
+  height: 24px;
+  outline: none;
+  cursor: pointer;
+}
+
+.pdf-select:focus {
+  border-color: #007acc;
+}
+
+.pdf-color-picker {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  background: none;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 0;
+  vertical-align: middle;
+}
+
+.pdf-color-picker::-webkit-color-swatch-wrapper {
+  padding: 1px;
+}
+
+.pdf-color-picker::-webkit-color-swatch {
+  border: none;
+  border-radius: 2px;
+}
+
+.danger-hover:hover {
+  color: #ff6b6b !important;
+  background-color: rgba(255, 107, 107, 0.15) !important;
 }
 
 .pdf-page-info,
@@ -947,10 +999,123 @@ body, html {
   background-color: #1a1a1a;
 }
 
-#pdfCanvas {
+.pdf-canvas-wrapper {
+  position: relative;
+  display: inline-block;
+  margin: 0 auto;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
   background-color: #ffffff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  user-select: none;
+}
+
+#pdfCanvas {
+  display: block;
+  background-color: #ffffff;
   max-width: 100%;
+}
+
+.pdf-annotation-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+.pdf-annotation-layer.tool-select { cursor: default; }
+.pdf-annotation-layer.tool-text { cursor: text; }
+.pdf-annotation-layer.tool-whiteout,
+.pdf-annotation-layer.tool-rect,
+.pdf-annotation-layer.tool-highlight { cursor: crosshair; }
+
+/* Anotación individual en DOM */
+.pdf-annotation-item {
+  position: absolute;
+  box-sizing: border-box;
+  cursor: move;
+  user-select: none;
+  display: flex;
+  align-items: center;
+}
+
+.pdf-annotation-item.type-whiteout {
+  background-color: #ffffff;
+  outline: 1px dashed rgba(0, 0, 0, 0.2);
+}
+
+.pdf-annotation-item.type-rect {
+  background-color: transparent;
+}
+
+.pdf-annotation-item.type-highlight {
+  opacity: 0.4;
+  mix-blend-mode: multiply;
+}
+
+.pdf-annotation-item.type-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+.pdf-annotation-item.type-text {
+  font-family: Helvetica, Arial, sans-serif;
+  overflow: hidden;
+  line-height: 1.2;
+}
+
+.pdf-annotation-item.type-text .text-content {
+  width: 100%;
+  height: 100%;
+  outline: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+  padding: 1px 2px;
+}
+
+.pdf-annotation-item.type-text.editing {
+  cursor: text;
+  user-select: text;
+}
+
+/* Selección y tiradores (handles) */
+.pdf-annotation-item.selected {
+  outline: 1px solid #007acc !important;
+  box-shadow: 0 0 0 1px rgba(0, 122, 204, 0.4);
+}
+
+.pdf-annotation-item .handle {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background-color: #ffffff;
+  border: 1px solid #007acc;
+  border-radius: 2px;
+  z-index: 10;
+  display: none;
+}
+
+.pdf-annotation-item.selected .handle {
+  display: block;
+}
+
+.pdf-annotation-item .handle.handle-nw { top: -4px; left: -4px; cursor: nwse-resize; }
+.pdf-annotation-item .handle.handle-ne { top: -4px; right: -4px; cursor: nesw-resize; }
+.pdf-annotation-item .handle.handle-se { bottom: -4px; right: -4px; cursor: nwse-resize; }
+.pdf-annotation-item .handle.handle-sw { bottom: -4px; left: -4px; cursor: nesw-resize; }
+
+/* Caja de dibujo temporal al arrastrar con el mouse */
+.pdf-draw-box {
+  position: absolute;
+  pointer-events: none;
+  border: 1px dashed #007acc;
+  background-color: rgba(0, 122, 204, 0.15);
+  box-sizing: border-box;
+  z-index: 20;
 }
 
 /* ==========================================================

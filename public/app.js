@@ -1,5 +1,5 @@
 // ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.2.3
+// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.0
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -59,8 +59,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const previewUrlLabel = document.getElementById('previewUrlLabel');
   const btnReloadPreview = document.getElementById('btnReloadPreview');
 
-  // Elementos PDF.js
+  // Elementos PDF.js y Suite de Edición con PDF-Lib
   const pdfCanvas = document.getElementById('pdfCanvas');
+  const pdfCanvasWrapper = document.getElementById('pdfCanvasWrapper');
+  const pdfAnnotationLayer = document.getElementById('pdfAnnotationLayer');
   const pdfPrev = document.getElementById('pdfPrev');
   const pdfNext = document.getElementById('pdfNext');
   const pdfPageNum = document.getElementById('pdfPageNum');
@@ -70,6 +72,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const pdfFitWidth = document.getElementById('pdfFitWidth');
   const pdfZoomLevel = document.getElementById('pdfZoomLevel');
   const pdfCanvasContainer = document.getElementById('pdfCanvasContainer');
+
+  // Herramientas de Edición PDF
+  const btnPdfToolSelect = document.getElementById('btnPdfToolSelect');
+  const btnPdfToolText = document.getElementById('btnPdfToolText');
+  const btnPdfToolWhiteout = document.getElementById('btnPdfToolWhiteout');
+  const btnPdfToolRect = document.getElementById('btnPdfToolRect');
+  const btnPdfToolHighlight = document.getElementById('btnPdfToolHighlight');
+  const btnPdfToolSign = document.getElementById('btnPdfToolSign');
+  const pdfSignInput = document.getElementById('pdfSignInput');
+  const pdfFontSizeSelect = document.getElementById('pdfFontSizeSelect');
+  const pdfColorPicker = document.getElementById('pdfColorPicker');
+  const btnPdfDeleteAnnotation = document.getElementById('btnPdfDeleteAnnotation');
 
   // Modal de confirmación
   const confirmModal = document.getElementById('confirmModal');
@@ -94,6 +108,21 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentViewMode = 'empty'; // 'empty' | 'code' | 'preview' | 'markdown' | 'pdf'
   let pendingFileToLoad = null;
   let currentWorkspaceName = 'mysterious-fermi';
+
+  // Estado de edición de documentos PDF
+  let pdfRawBytes = null;
+  let currentPagePdfWidth = 612;
+  let currentPagePdfHeight = 792;
+  let currentPdfTool = 'select'; // 'select' | 'text' | 'whiteout' | 'rect' | 'highlight' | 'sign'
+  let annotationsByPage = {}; // { [pageNum]: Array<Annotation> }
+  let selectedAnnotation = null;
+  let isDrawingPdfBox = false;
+  let drawBoxStart = { x: 0, y: 0 };
+  let tempDrawBoxEl = null;
+  let isDraggingAnnotation = false;
+  let dragStartInfo = null;
+  let isResizingAnnotation = false;
+  let resizeStartInfo = null;
 
   // Inicializar CodeMirror 6
   function initCodeMirror() {
@@ -462,6 +491,10 @@ document.addEventListener('DOMContentLoaded', () => {
     previewFrame.src = 'about:blank';
     markdownPreviewBody.innerHTML = '';
     pdfDoc = null;
+    pdfRawBytes = null;
+    annotationsByPage = {};
+    selectedAnnotation = null;
+    if (pdfAnnotationLayer) pdfAnnotationLayer.innerHTML = '';
 
     btnToggleView.style.display = 'none';
     btnSave.style.display = 'none';
@@ -679,7 +712,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 1. Caso: Documento PDF
     if (ext === '.pdf') {
-      btnSave.style.display = 'none';
+      btnSave.style.display = 'flex';
       btnToggleView.style.display = 'none';
       btnSearch.style.display = 'none';
       closeSearch();
@@ -721,8 +754,41 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ==========================================================
-  // RENDERIZADOR PDF NATIVO CON PDF.JS
+  // RENDERIZADOR PDF NATIVO CON PDF.JS Y SUITE DE EDICIÓN
   // ==========================================================
+  function setPdfTool(tool) {
+    currentPdfTool = tool;
+    const toolBtns = [
+      { btn: btnPdfToolSelect, name: 'select' },
+      { btn: btnPdfToolText, name: 'text' },
+      { btn: btnPdfToolWhiteout, name: 'whiteout' },
+      { btn: btnPdfToolRect, name: 'rect' },
+      { btn: btnPdfToolHighlight, name: 'highlight' },
+      { btn: btnPdfToolSign, name: 'sign' }
+    ];
+    toolBtns.forEach(item => {
+      if (item.btn) item.btn.classList.toggle('active', item.name === tool);
+    });
+
+    if (pdfAnnotationLayer) {
+      pdfAnnotationLayer.className = `pdf-annotation-layer tool-${tool}`;
+    }
+
+    if (tool === 'sign') {
+      pdfSignInput.click();
+    } else if (tool !== 'select') {
+      selectedAnnotation = null;
+      renderPdfAnnotations();
+    }
+  }
+
+  btnPdfToolSelect.addEventListener('click', () => setPdfTool('select'));
+  btnPdfToolText.addEventListener('click', () => setPdfTool('text'));
+  btnPdfToolWhiteout.addEventListener('click', () => setPdfTool('whiteout'));
+  btnPdfToolRect.addEventListener('click', () => setPdfTool('rect'));
+  btnPdfToolHighlight.addEventListener('click', () => setPdfTool('highlight'));
+  btnPdfToolSign.addEventListener('click', () => setPdfTool('sign'));
+
   async function loadPdfDocument(fullPath) {
     if (!window.pdfjsLib) {
       console.error('[Workspace Studio] pdfjsLib no está cargado');
@@ -733,8 +799,16 @@ document.addEventListener('DOMContentLoaded', () => {
       editorStatsLabel.textContent = 'Cargando documento PDF...';
       const pdfUrl = `/api/file?path=${encodeURIComponent(fullPath)}&raw=1`;
       
+      const res = await fetch(pdfUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      pdfRawBytes = await res.arrayBuffer();
+
+      annotationsByPage = {};
+      selectedAnnotation = null;
+      setPdfTool('select');
+
       const loadingTask = pdfjsLib.getDocument({
-        url: pdfUrl,
+        data: new Uint8Array(pdfRawBytes.slice(0)),
         cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
         cMapPacked: true
       });
@@ -760,9 +834,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const page = await pdfDoc.getPage(pageNumber);
       const viewport = page.getViewport({ scale: pdfScale });
 
+      const unscaledViewport = page.getViewport({ scale: 1.0 });
+      currentPagePdfWidth = unscaledViewport.width;
+      currentPagePdfHeight = unscaledViewport.height;
+
       const context = pdfCanvas.getContext('2d');
       pdfCanvas.height = viewport.height;
       pdfCanvas.width = viewport.width;
+
+      pdfCanvasWrapper.style.width = `${viewport.width}px`;
+      pdfCanvasWrapper.style.height = `${viewport.height}px`;
+      pdfAnnotationLayer.style.width = `${viewport.width}px`;
+      pdfAnnotationLayer.style.height = `${viewport.height}px`;
 
       const renderContext = {
         canvasContext: context,
@@ -776,6 +859,7 @@ document.addEventListener('DOMContentLoaded', () => {
       pdfPrev.disabled = (pageNumber <= 1);
       pdfNext.disabled = (pageNumber >= pdfDoc.numPages);
 
+      renderPdfAnnotations();
       updateStats();
     } catch (err) {
       console.error('[Workspace Studio] Error en render de página:', err);
@@ -825,6 +909,442 @@ document.addEventListener('DOMContentLoaded', () => {
       updatePdfZoomDisplay();
       renderPdfPage(currentPdfPage);
     });
+  });
+
+  // ==========================================================
+  // GESTIÓN DE CAPA DE ANOTACIONES INTERACTIVA (PDF-LIB)
+  // ==========================================================
+  function renderPdfAnnotations() {
+    if (!pdfAnnotationLayer || !pdfCanvas || currentPagePdfWidth <= 0 || currentPagePdfHeight <= 0) return;
+    pdfAnnotationLayer.innerHTML = '';
+
+    const list = annotationsByPage[currentPdfPage] || [];
+    const scaleX = pdfCanvas.width / currentPagePdfWidth;
+    const scaleY = pdfCanvas.height / currentPagePdfHeight;
+
+    btnPdfDeleteAnnotation.style.display = selectedAnnotation ? 'flex' : 'none';
+
+    list.forEach(ann => {
+      const itemEl = document.createElement('div');
+      itemEl.className = `pdf-annotation-item type-${ann.type}`;
+      if (selectedAnnotation === ann) {
+        itemEl.classList.add('selected');
+      }
+
+      const domX = ann.x * scaleX;
+      const domY = ann.y * scaleY;
+      const domW = ann.width * scaleX;
+      const domH = ann.height * scaleY;
+
+      itemEl.style.left = `${domX}px`;
+      itemEl.style.top = `${domY}px`;
+      itemEl.style.width = `${domW}px`;
+      itemEl.style.height = `${domH}px`;
+
+      if (ann.type === 'text') {
+        const textEl = document.createElement('div');
+        textEl.className = 'text-content';
+        textEl.style.fontSize = `${(ann.fontSize || 12) * scaleY}px`;
+        textEl.style.color = ann.color || '#000000';
+        textEl.textContent = ann.text || '';
+        itemEl.appendChild(textEl);
+
+        itemEl.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          textEl.contentEditable = 'true';
+          itemEl.classList.add('editing');
+          textEl.focus();
+          const range = document.createRange();
+          range.selectNodeContents(textEl);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        });
+
+        textEl.addEventListener('blur', () => {
+          textEl.contentEditable = 'false';
+          itemEl.classList.remove('editing');
+          if (ann.text !== textEl.textContent) {
+            ann.text = textEl.textContent;
+            setDirty(true);
+          }
+        });
+
+        textEl.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            textEl.blur();
+          }
+        });
+      } else if (ann.type === 'rect') {
+        itemEl.style.border = `${Math.max(1, (ann.borderWidth || 2) * scaleY)}px solid ${ann.color || '#e03131'}`;
+      } else if (ann.type === 'highlight') {
+        itemEl.style.backgroundColor = ann.color || '#ffd43b';
+      } else if (ann.type === 'image' && ann.dataUrl) {
+        const img = document.createElement('img');
+        img.src = ann.dataUrl;
+        itemEl.appendChild(img);
+      }
+
+      if (selectedAnnotation === ann) {
+        ['nw', 'ne', 'se', 'sw'].forEach(hName => {
+          const h = document.createElement('div');
+          h.className = `handle handle-${hName}`;
+          h.dataset.handle = hName;
+          itemEl.appendChild(h);
+        });
+      }
+
+      itemEl.addEventListener('mousedown', (e) => {
+        if (e.target.classList.contains('handle')) {
+          handleResizeStart(e, ann, e.target.dataset.handle, itemEl);
+          return;
+        }
+        if (itemEl.classList.contains('editing')) return;
+
+        e.stopPropagation();
+        selectedAnnotation = ann;
+        if (ann.fontSize) pdfFontSizeSelect.value = String(ann.fontSize);
+        if (ann.color) pdfColorPicker.value = ann.color;
+        renderPdfAnnotations();
+        handleDragStart(e, ann, itemEl);
+      });
+
+      pdfAnnotationLayer.appendChild(itemEl);
+    });
+  }
+
+  pdfAnnotationLayer.addEventListener('mousedown', (e) => {
+    if (e.target !== pdfAnnotationLayer) return;
+
+    if (currentPdfTool === 'select') {
+      selectedAnnotation = null;
+      renderPdfAnnotations();
+      return;
+    }
+
+    const scaleX = pdfCanvas.width / currentPagePdfWidth;
+    const scaleY = pdfCanvas.height / currentPagePdfHeight;
+    const rect = pdfAnnotationLayer.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+
+    if (currentPdfTool === 'text') {
+      const fontSize = parseInt(pdfFontSizeSelect.value, 10) || 12;
+      const color = pdfColorPicker.value || '#000000';
+      const ptX = clickX / scaleX;
+      const ptY = clickY / scaleY;
+      const newAnn = {
+        id: 'ann_' + Date.now(),
+        page: currentPdfPage,
+        type: 'text',
+        x: ptX,
+        y: ptY,
+        width: 140,
+        height: Math.max(22, fontSize * 1.6),
+        text: 'Escribe aquí...',
+        fontSize: fontSize,
+        color: color
+      };
+      if (!annotationsByPage[currentPdfPage]) annotationsByPage[currentPdfPage] = [];
+      annotationsByPage[currentPdfPage].push(newAnn);
+      selectedAnnotation = newAnn;
+      setDirty(true);
+      setPdfTool('select');
+      renderPdfAnnotations();
+
+      setTimeout(() => {
+        const items = pdfAnnotationLayer.querySelectorAll('.pdf-annotation-item.type-text');
+        const lastItem = items[items.length - 1];
+        if (lastItem) {
+          const textEl = lastItem.querySelector('.text-content');
+          if (textEl) {
+            textEl.contentEditable = 'true';
+            lastItem.classList.add('editing');
+            textEl.focus();
+            const range = document.createRange();
+            range.selectNodeContents(textEl);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+        }
+      }, 50);
+      return;
+    }
+
+    if (currentPdfTool === 'whiteout' || currentPdfTool === 'rect' || currentPdfTool === 'highlight') {
+      handleDrawBoxStart(e, clickX, clickY, scaleX, scaleY);
+    }
+  });
+
+  function handleDrawBoxStart(e, startX, startY, scaleX, scaleY) {
+    e.preventDefault();
+    isDrawingPdfBox = true;
+    drawBoxStart = { x: startX, y: startY };
+
+    tempDrawBoxEl = document.createElement('div');
+    tempDrawBoxEl.className = 'pdf-draw-box';
+    tempDrawBoxEl.style.left = `${startX}px`;
+    tempDrawBoxEl.style.top = `${startY}px`;
+    tempDrawBoxEl.style.width = '0px';
+    tempDrawBoxEl.style.height = '0px';
+    pdfAnnotationLayer.appendChild(tempDrawBoxEl);
+
+    function onMouseMove(moveEvt) {
+      if (!isDrawingPdfBox || !tempDrawBoxEl) return;
+      const rect = pdfAnnotationLayer.getBoundingClientRect();
+      const currX = Math.max(0, Math.min(rect.width, moveEvt.clientX - rect.left));
+      const currY = Math.max(0, Math.min(rect.height, moveEvt.clientY - rect.top));
+
+      const boxX = Math.min(drawBoxStart.x, currX);
+      const boxY = Math.min(drawBoxStart.y, currY);
+      const boxW = Math.abs(currX - drawBoxStart.x);
+      const boxH = Math.abs(currY - drawBoxStart.y);
+
+      tempDrawBoxEl.style.left = `${boxX}px`;
+      tempDrawBoxEl.style.top = `${boxY}px`;
+      tempDrawBoxEl.style.width = `${boxW}px`;
+      tempDrawBoxEl.style.height = `${boxH}px`;
+    }
+
+    function onMouseUp(upEvt) {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+
+      if (!isDrawingPdfBox || !tempDrawBoxEl) return;
+      isDrawingPdfBox = false;
+
+      const rect = pdfAnnotationLayer.getBoundingClientRect();
+      const currX = Math.max(0, Math.min(rect.width, upEvt.clientX - rect.left));
+      const currY = Math.max(0, Math.min(rect.height, upEvt.clientY - rect.top));
+
+      const boxX = Math.min(drawBoxStart.x, currX);
+      const boxY = Math.min(drawBoxStart.y, currY);
+      const boxW = Math.abs(currX - drawBoxStart.x);
+      const boxH = Math.abs(currY - drawBoxStart.y);
+
+      tempDrawBoxEl.remove();
+      tempDrawBoxEl = null;
+
+      if (boxW > 6 && boxH > 6) {
+        const ptX = boxX / scaleX;
+        const ptY = boxY / scaleY;
+        const ptW = boxW / scaleX;
+        const ptH = boxH / scaleY;
+        const color = pdfColorPicker.value;
+
+        const newAnn = {
+          id: 'ann_' + Date.now(),
+          page: currentPdfPage,
+          type: currentPdfTool,
+          x: ptX,
+          y: ptY,
+          width: ptW,
+          height: ptH,
+          color: color
+        };
+
+        if (!annotationsByPage[currentPdfPage]) annotationsByPage[currentPdfPage] = [];
+        annotationsByPage[currentPdfPage].push(newAnn);
+        selectedAnnotation = newAnn;
+        setDirty(true);
+      }
+
+      setPdfTool('select');
+      renderPdfAnnotations();
+    }
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  }
+
+  function handleDragStart(e, ann, itemEl) {
+    e.preventDefault();
+    isDraggingAnnotation = true;
+    const scaleX = pdfCanvas.width / currentPagePdfWidth;
+    const scaleY = pdfCanvas.height / currentPagePdfHeight;
+
+    dragStartInfo = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origPtX: ann.x,
+      origPtY: ann.y
+    };
+
+    let lastPtX = ann.x;
+    let lastPtY = ann.y;
+
+    function onMouseMove(moveEvt) {
+      if (!isDraggingAnnotation) return;
+      const deltaX = (moveEvt.clientX - dragStartInfo.startX) / scaleX;
+      const deltaY = (moveEvt.clientY - dragStartInfo.startY) / scaleY;
+
+      lastPtX = Math.max(0, Math.min(currentPagePdfWidth - ann.width, dragStartInfo.origPtX + deltaX));
+      lastPtY = Math.max(0, Math.min(currentPagePdfHeight - ann.height, dragStartInfo.origPtY + deltaY));
+
+      itemEl.style.left = `${lastPtX * scaleX}px`;
+      itemEl.style.top = `${lastPtY * scaleY}px`;
+    }
+
+    function onMouseUp() {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      if (!isDraggingAnnotation) return;
+      isDraggingAnnotation = false;
+
+      if (ann.x !== lastPtX || ann.y !== lastPtY) {
+        ann.x = lastPtX;
+        ann.y = lastPtY;
+        setDirty(true);
+      }
+      renderPdfAnnotations();
+    }
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  }
+
+  function handleResizeStart(e, ann, handle, itemEl) {
+    e.preventDefault();
+    e.stopPropagation();
+    isResizingAnnotation = true;
+    const scaleX = pdfCanvas.width / currentPagePdfWidth;
+    const scaleY = pdfCanvas.height / currentPagePdfHeight;
+
+    resizeStartInfo = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origPtX: ann.x,
+      origPtY: ann.y,
+      origPtW: ann.width,
+      origPtH: ann.height
+    };
+
+    let curX = ann.x;
+    let curY = ann.y;
+    let curW = ann.width;
+    let curH = ann.height;
+
+    function onMouseMove(moveEvt) {
+      if (!isResizingAnnotation) return;
+      const deltaX = (moveEvt.clientX - resizeStartInfo.startX) / scaleX;
+      const deltaY = (moveEvt.clientY - resizeStartInfo.startY) / scaleY;
+
+      if (handle === 'se') {
+        curW = Math.max(15, resizeStartInfo.origPtW + deltaX);
+        curH = Math.max(10, resizeStartInfo.origPtH + deltaY);
+      } else if (handle === 'sw') {
+        const newW = Math.max(15, resizeStartInfo.origPtW - deltaX);
+        curX = resizeStartInfo.origPtX + (resizeStartInfo.origPtW - newW);
+        curW = newW;
+        curH = Math.max(10, resizeStartInfo.origPtH + deltaY);
+      } else if (handle === 'ne') {
+        curW = Math.max(15, resizeStartInfo.origPtW + deltaX);
+        const newH = Math.max(10, resizeStartInfo.origPtH - deltaY);
+        curY = resizeStartInfo.origPtY + (resizeStartInfo.origPtH - newH);
+        curH = newH;
+      } else if (handle === 'nw') {
+        const newW = Math.max(15, resizeStartInfo.origPtW - deltaX);
+        curX = resizeStartInfo.origPtX + (resizeStartInfo.origPtW - newW);
+        curW = newW;
+        const newH = Math.max(10, resizeStartInfo.origPtH - deltaY);
+        curY = resizeStartInfo.origPtY + (resizeStartInfo.origPtH - newH);
+        curH = newH;
+      }
+
+      itemEl.style.left = `${curX * scaleX}px`;
+      itemEl.style.top = `${curY * scaleY}px`;
+      itemEl.style.width = `${curW * scaleX}px`;
+      itemEl.style.height = `${curH * scaleY}px`;
+    }
+
+    function onMouseUp() {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      if (!isResizingAnnotation) return;
+      isResizingAnnotation = false;
+
+      ann.x = curX;
+      ann.y = curY;
+      ann.width = curW;
+      ann.height = curH;
+      setDirty(true);
+      renderPdfAnnotations();
+    }
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  }
+
+  function deleteSelectedPdfAnnotation() {
+    if (!selectedAnnotation) return;
+    const list = annotationsByPage[currentPdfPage] || [];
+    const idx = list.indexOf(selectedAnnotation);
+    if (idx !== -1) {
+      list.splice(idx, 1);
+      selectedAnnotation = null;
+      setDirty(true);
+      renderPdfAnnotations();
+      showToast('✓ Elemento eliminado');
+    }
+  }
+
+  btnPdfDeleteAnnotation.addEventListener('click', deleteSelectedPdfAnnotation);
+
+  pdfSignInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (loadEvt) => {
+      const img = new Image();
+      img.onload = () => {
+        const aspect = img.naturalWidth / img.naturalHeight;
+        const width = Math.min(160, currentPagePdfWidth * 0.4);
+        const height = width / aspect;
+        const x = (currentPagePdfWidth - width) / 2;
+        const y = (currentPagePdfHeight - height) / 2;
+
+        const newAnn = {
+          id: 'ann_' + Date.now(),
+          page: currentPdfPage,
+          type: 'image',
+          x: x,
+          y: y,
+          width: width,
+          height: height,
+          dataUrl: loadEvt.target.result,
+          imgType: file.type.includes('png') ? 'png' : 'jpeg'
+        };
+
+        if (!annotationsByPage[currentPdfPage]) annotationsByPage[currentPdfPage] = [];
+        annotationsByPage[currentPdfPage].push(newAnn);
+        selectedAnnotation = newAnn;
+        setDirty(true);
+        setPdfTool('select');
+        renderPdfAnnotations();
+      };
+      img.src = loadEvt.target.result;
+    };
+    reader.readAsDataURL(file);
+    pdfSignInput.value = '';
+  });
+
+  pdfFontSizeSelect.addEventListener('change', () => {
+    if (selectedAnnotation && selectedAnnotation.type === 'text') {
+      selectedAnnotation.fontSize = parseInt(pdfFontSizeSelect.value, 10) || 12;
+      setDirty(true);
+      renderPdfAnnotations();
+    }
+  });
+
+  pdfColorPicker.addEventListener('input', () => {
+    if (selectedAnnotation) {
+      selectedAnnotation.color = pdfColorPicker.value;
+      setDirty(true);
+      renderPdfAnnotations();
+    }
   });
 
   // ==========================================================
@@ -908,6 +1428,146 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ==========================================================
+  // GUARDAR DOCUMENTO PDF CON PDF-LIB
+  // ==========================================================
+  async function saveCurrentPdfFile() {
+    if (!currentFile || currentFile.ext !== '.pdf' || !pdfRawBytes || !window.PDFLib) return false;
+
+    saveStatusIndicator.textContent = 'Compilando y guardando PDF...';
+
+    try {
+      const pdfDoc = await PDFLib.PDFDocument.load(pdfRawBytes);
+      const pages = pdfDoc.getPages();
+      const helvetica = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
+
+      function hexToRgb01(hex) {
+        hex = (hex || '#000000').replace('#', '');
+        if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+        const num = parseInt(hex, 16);
+        return {
+          r: ((num >> 16) & 255) / 255,
+          g: ((num >> 8) & 255) / 255,
+          b: (num & 255) / 255
+        };
+      }
+
+      for (const [pageNumStr, list] of Object.entries(annotationsByPage)) {
+        const pageIdx = parseInt(pageNumStr, 10) - 1;
+        if (pageIdx < 0 || pageIdx >= pages.length) continue;
+        const page = pages[pageIdx];
+        const pageH = page.getHeight();
+
+        for (const ann of list) {
+          const pdfX = ann.x;
+          const pdfY = pageH - ann.y - ann.height;
+          const pdfW = ann.width;
+          const pdfH = ann.height;
+
+          if (ann.type === 'whiteout') {
+            page.drawRectangle({
+              x: pdfX,
+              y: pdfY,
+              width: pdfW,
+              height: pdfH,
+              color: PDFLib.rgb(1, 1, 1)
+            });
+          } else if (ann.type === 'rect') {
+            const c = hexToRgb01(ann.color || '#e03131');
+            page.drawRectangle({
+              x: pdfX,
+              y: pdfY,
+              width: pdfW,
+              height: pdfH,
+              borderColor: PDFLib.rgb(c.r, c.g, c.b),
+              borderWidth: ann.borderWidth || 2
+            });
+          } else if (ann.type === 'highlight') {
+            const c = hexToRgb01(ann.color || '#ffd43b');
+            page.drawRectangle({
+              x: pdfX,
+              y: pdfY,
+              width: pdfW,
+              height: pdfH,
+              color: PDFLib.rgb(c.r, c.g, c.b),
+              opacity: 0.35
+            });
+          } else if (ann.type === 'text') {
+            const fontSize = ann.fontSize || 12;
+            const c = hexToRgb01(ann.color || '#000000');
+            const textY = pageH - ann.y - fontSize;
+            page.drawText(ann.text || '', {
+              x: pdfX,
+              y: textY,
+              size: fontSize,
+              font: helvetica,
+              color: PDFLib.rgb(c.r, c.g, c.b)
+            });
+          } else if (ann.type === 'image' && ann.dataUrl) {
+            const base64Data = ann.dataUrl.split(',')[1];
+            const imgBytes = Uint8Array.from(atob(base64Data), ch => ch.charCodeAt(0));
+            const isJpg = ann.imgType === 'jpeg' || ann.imgType === 'jpg';
+            const embedded = isJpg ? await pdfDoc.embedJpg(imgBytes) : await pdfDoc.embedPng(imgBytes);
+            page.drawImage(embedded, {
+              x: pdfX,
+              y: pdfY,
+              width: pdfW,
+              height: pdfH
+            });
+          }
+        }
+      }
+
+      const savedBytes = await pdfDoc.save();
+
+      let binaryStr = '';
+      const chunkSize = 8192;
+      for (let i = 0; i < savedBytes.length; i += chunkSize) {
+        binaryStr += String.fromCharCode.apply(null, savedBytes.subarray(i, i + chunkSize));
+      }
+      const base64Str = btoa(binaryStr);
+
+      const res = await fetch('/api/save-pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path: currentFile.fullPath,
+          base64: base64Str
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Error al guardar PDF');
+      }
+
+      pdfRawBytes = savedBytes.buffer;
+      annotationsByPage = {};
+      selectedAnnotation = null;
+      setDirty(false);
+      saveStatusIndicator.textContent = '✓ Guardado con éxito';
+      saveStatusIndicator.className = 'status-clean';
+      showToast('✓ PDF guardado con éxito');
+
+      // Recargar en pdfjsLib
+      const loadingTask = pdfjsLib.getDocument({
+        data: new Uint8Array(pdfRawBytes.slice(0)),
+        cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
+        cMapPacked: true
+      });
+      pdfDoc = await loadingTask.promise;
+      renderPdfPage(currentPdfPage);
+
+      return true;
+    } catch (err) {
+      console.error('[Workspace Studio] Error al guardar PDF:', err);
+      saveStatusIndicator.textContent = '✗ Error al guardar';
+      saveStatusIndicator.className = 'status-dirty';
+      alert('No se pudo guardar el PDF: ' + err.message);
+      return false;
+    }
+  }
+
+  // ==========================================================
   // GUARDAR ARCHIVO
   // ==========================================================
   function setDirty(dirty) {
@@ -926,7 +1586,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function saveCurrentFile() {
-    if (!currentFile || currentFile.ext === '.pdf') return;
+    if (!currentFile) return false;
+    if (currentFile.ext === '.pdf') {
+      return saveCurrentPdfFile();
+    }
 
     const contentToSave = cmView ? window.CodeMirror6.getEditorDoc(cmView) : originalContent;
     saveStatusIndicator.textContent = 'Guardando...';
@@ -1025,6 +1688,14 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (e.key === 'Escape') {
       if (editorSearchBox && editorSearchBox.style.display !== 'none') {
         closeSearch();
+      }
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (currentViewMode === 'pdf' && selectedAnnotation) {
+        const isEditingText = document.querySelector('.pdf-annotation-item.editing');
+        if (!isEditingText) {
+          e.preventDefault();
+          deleteSelectedPdfAnnotation();
+        }
       }
     }
   });

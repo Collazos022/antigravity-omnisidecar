@@ -101,6 +101,19 @@ async function runTests() {
     if (!liveRes.data.includes('/api/live-status')) throw new Error('Live view no contiene el script de auto-reload');
     console.log('✓ Live View con script de auto-recarga verificado');
 
+    // 8. Probar POST /api/save-pdf (guardado binario de PDF)
+    const testPdfPath = path.join(__dirname, 'test_sample.pdf');
+    const sampleBase64 = Buffer.from('%PDF-1.4\n%EOF').toString('base64');
+    const savePdfRes = await request('POST', '/api/save-pdf', {
+      path: testPdfPath,
+      base64: sampleBase64
+    });
+    console.log(`[TEST 6] POST /api/save-pdf -> Status: ${savePdfRes.statusCode}`);
+    if (savePdfRes.statusCode !== 200) throw new Error('Fallo en /api/save-pdf');
+    if (!fs.existsSync(testPdfPath)) throw new Error('Archivo PDF no fue creado en disco');
+    console.log('✓ Guardado binario de PDF verificado');
+    fs.unlinkSync(testPdfPath);
+
     // Limpiar archivo temporal de prueba
     if (fs.existsSync(testFilePath)) {
       fs.unlinkSync(testFilePath);
