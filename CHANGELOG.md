@@ -5,6 +5,11 @@ Todas las novedades notables de este proyecto están documentadas en este archiv
 ## [v1.2.3] - 2026-10-25
 
 ### ✨ Mejoras de Interfaz y Usabilidad (UX)
+- **Barras de Desplazamiento Transparentes Estilo Antigravity 2.0**:
+  - Implementación de reglas personalizadas para `::-webkit-scrollbar` en toda la interfaz (`*`, `.cm-scroller`, `.markdown-scroll-area`, `.explorer-file-list`), con fondo de pista 100% transparente y thumb sutil semitransparente sin botones de flechas.
+- **Tipografía y Proporciones Idénticas a `openFile`**:
+  - Sincronización de la fuente del editor de código a `Consolas, 'Courier New', monospace` con tamaño `13px` y altura de línea `19px`.
+  - Eliminación de los chevrones (`›`) en el explorador de archivos, dejando la alineación directa del icono de carpeta/archivo con sangría compacta idéntica a la vista nativa de Antigravity.
 - **Reubicación del Botón Guardar (`codicon-save`)**:
   - Movido junto al botón de cerrar documento (`codicon-close`) al inicio de la barra superior, inmediatamente después del logotipo de Workspace Studio y antes del separador del nombre del archivo.
 - **Simplificación de la Barra de Herramientas**:

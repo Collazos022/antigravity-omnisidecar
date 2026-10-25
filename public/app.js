@@ -208,7 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
       case '.ini':
         return '<span class="seti-icon" style="color: #6d8086;">\uE019</span>'; // _config
       default:
-        return '<span class="seti-icon" style="color: #d4d7d6;">\uE023</span>'; // _default
+        return '<i class="codicon codicon-file" style="color: #d4d7d6;"></i>';
     }
   }
 
@@ -250,7 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const rowEl = document.createElement('div');
     rowEl.className = 'tree-row' + (isFolder ? ' tree-folder' : ' tree-file');
-    rowEl.style.paddingLeft = `${6 + level * 14}px`;
+    rowEl.style.paddingLeft = `${6 + level * 12}px`;
 
     if (!isFolder && currentFile && currentFile.fullPath === node.fullPath) {
       rowEl.classList.add('active');
@@ -258,10 +258,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (isFolder) {
       const isExpanded = expandedFolders.has(node.fullPath);
-      const twistie = document.createElement('span');
-      twistie.className = 'tree-twistie' + (isExpanded ? '' : ' collapsed');
-      twistie.innerHTML = '<i class="codicon codicon-chevron-down"></i>';
-
       const folderIcon = document.createElement('span');
       folderIcon.className = 'tree-icon tree-icon-folder';
       folderIcon.innerHTML = `<i class="codicon ${isExpanded ? 'codicon-folder-opened' : 'codicon-folder'}"></i>`;
@@ -271,7 +267,6 @@ document.addEventListener('DOMContentLoaded', () => {
       label.textContent = node.name;
       label.title = node.fullPath;
 
-      rowEl.appendChild(twistie);
       rowEl.appendChild(folderIcon);
       rowEl.appendChild(label);
 
@@ -297,9 +292,6 @@ document.addEventListener('DOMContentLoaded', () => {
       nodeEl.appendChild(rowEl);
       nodeEl.appendChild(childrenContainer);
     } else {
-      const twistieSpacer = document.createElement('span');
-      twistieSpacer.className = 'tree-twistie empty';
-
       const fileIcon = document.createElement('span');
       fileIcon.className = 'tree-icon';
       fileIcon.innerHTML = getSetiIconHtml(node.name, node.ext);
@@ -309,7 +301,6 @@ document.addEventListener('DOMContentLoaded', () => {
       label.textContent = node.name;
       label.title = node.fullPath;
 
-      rowEl.appendChild(twistieSpacer);
       rowEl.appendChild(fileIcon);
       rowEl.appendChild(label);
 
@@ -337,10 +328,6 @@ document.addEventListener('DOMContentLoaded', () => {
     rootRow.className = 'tree-row tree-folder';
     rootRow.style.paddingLeft = '6px';
 
-    const rootTwistie = document.createElement('span');
-    rootTwistie.className = 'tree-twistie' + (isRootExpanded ? '' : ' collapsed');
-    rootTwistie.innerHTML = '<i class="codicon codicon-chevron-down"></i>';
-
     const rootFolderIcon = document.createElement('span');
     rootFolderIcon.className = 'tree-icon tree-icon-folder';
     rootFolderIcon.innerHTML = `<i class="codicon ${isRootExpanded ? 'codicon-folder-opened' : 'codicon-folder'}"></i>`;
@@ -350,7 +337,6 @@ document.addEventListener('DOMContentLoaded', () => {
     rootLabel.textContent = currentWorkspaceName;
     rootLabel.title = currentWorkspacePath;
 
-    rootRow.appendChild(rootTwistie);
     rootRow.appendChild(rootFolderIcon);
     rootRow.appendChild(rootLabel);
 

@@ -64,8 +64,8 @@
   --syntax-punct: #d4d4d4;
 
   --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --font-code: 'Cascadia Code', 'Fira Code', Consolas, 'Courier New', monospace;
-  --editor-line-height: 20px;
+  --font-code: Consolas, 'Courier New', monospace;
+  --editor-line-height: 19px;
   --editor-font-size: 13px;
 }
 
@@ -105,6 +105,45 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+}
+
+/* ==========================================================
+   SCROLLBARS NATIVOS DE ANTIGRAVITY 2.0 (TRANSPARENTES)
+   ========================================================== */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(121, 121, 121, 0.4) transparent !important;
+}
+
+::-webkit-scrollbar {
+  width: 10px !important;
+  height: 10px !important;
+  background-color: transparent !important;
+}
+
+::-webkit-scrollbar-track {
+  background-color: transparent !important;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(121, 121, 121, 0.35) !important;
+  border-radius: 5px !important;
+  border: 2px solid transparent !important;
+  background-clip: content-box !important;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(160, 160, 160, 0.6) !important;
+}
+
+::-webkit-scrollbar-corner {
+  background-color: transparent !important;
+}
+
+::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 body, html {
@@ -382,41 +421,35 @@ body, html {
 .tree-row {
   display: flex;
   align-items: center;
-  gap: 5px;
-  height: 25px;
-  padding-right: 6px;
-  border-radius: 6px;
+  gap: 6px;
+  height: 22px;
+  padding-right: 8px;
+  margin: 1px 4px;
+  border-radius: 4px;
   cursor: pointer;
-  font-size: 12.5px;
-  color: var(--text-muted);
+  font-size: 13px;
+  font-family: var(--font-ui);
+  color: #cccccc;
   user-select: none;
-  transition: background-color 0.1s ease, color 0.1s ease;
+  transition: background-color 0.08s ease, color 0.08s ease;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .tree-row:hover {
-  background-color: rgba(255, 255, 255, 0.05);
-  color: var(--text-main);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #ffffff;
 }
 
 .tree-row.active {
-  background-color: var(--item-active-bg);
-  color: #ffffff;
-  font-weight: 500;
+  background-color: #2a2d2e !important;
+  color: #ffffff !important;
+  font-weight: 400;
 }
 
 .tree-twistie {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 12px;
-  height: 12px;
-  font-size: 10px;
-  color: #737373;
-  transition: transform 0.12s ease;
-  flex-shrink: 0;
+  display: none !important;
 }
 
 .tree-twistie.collapsed {
@@ -573,6 +606,20 @@ body, html {
   overflow: auto;
   font-family: var(--font-code);
   line-height: var(--editor-line-height);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(121, 121, 121, 0.4) transparent !important;
+}
+
+.cm-scroller::-webkit-scrollbar,
+.cm-scroller::-webkit-scrollbar-track {
+  background-color: transparent !important;
+}
+
+.cm-scroller::-webkit-scrollbar-thumb {
+  background-color: rgba(121, 121, 121, 0.35) !important;
+  border-radius: 5px !important;
+  border: 2px solid transparent !important;
+  background-clip: content-box !important;
 }
 
 .cm-gutters {
