@@ -2,6 +2,25 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.2.0] - 2026-10-25
+
+### ✨ Novedades
+- **Migración Integral a CodeMirror 6 (CM6)**:
+  - Reemplazo total del editor base por **CodeMirror 6** moderno, modular y extensible en bundle autónomo (`codemirror.bundle.js`).
+  - **Plegado de código (*Code Folding*)**: Soporte de plegado interactivo en el gutter (`foldGutter`) para bloques de código, funciones, clases, etiquetas HTML y encabezados Markdown.
+  - **Extensiones de productividad integradas**: Números de línea, resaltado de línea activa, coincidencia y autocierre de llaves/corchetes (`bracketMatching`, `closeBrackets`), historial con deshacer/rehacer infinito (`history`), y soporte de sintaxis para HTML, Markdown, JavaScript, CSS, Python y JSON.
+  - **Tema oscuro Antigravity `#121212`**: Integración pixel-perfect de la paleta oscura oficial con selección visual suave y cursores nítidos.
+- **Soporte Completo de Markdown (.md) con Edición y Vista Previa**:
+  - Resaltado de sintaxis enriquecido para archivos Markdown en el editor.
+  - Modo dual conmutado: botón de alternancia interactivo en la cabecera para pasar entre código fuente y **Vista Previa Markdown** renderizada en vivo (`marked.min.js`).
+  - Estilos tipográficos GitHub Markdown oscuros (encabezados, listas de tareas, bloques de código, citas y enlaces).
+- **Editor y Formateador Inteligente de Tablas Markdown (`inkdrop-table-editor`)**:
+  - Nuevo módulo integrado (`tableEditor.js`) que alinea automáticamente columnas y tuberías `|`.
+  - Detección y respeto de alineaciones de columna (`:---`, `:---:`, `---:`).
+  - **Navegación celda a celda**: Tecla <kbd>Tab</kbd> para avanzar a la siguiente celda y <kbd>Shift</kbd> + <kbd>Tab</kbd> para retroceder.
+  - **Inserción automática de filas**: Al presionar <kbd>Tab</kbd> en la última celda de una fila o tabla, se inserta y formatea automáticamente una nueva fila vacía.
+  - Botón dedicado en la barra de herramientas (`codicon-table`) y atajo universal <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> para formatear la tabla bajo el cursor o insertar una tabla plantilla 3x3 si no hay ninguna tabla seleccionada.
+
 ## [v1.1.0] - 2026-10-25
 
 ### ✨ Novedades

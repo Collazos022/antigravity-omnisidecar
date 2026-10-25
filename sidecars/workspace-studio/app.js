@@ -1,5 +1,5 @@
 // ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.0.0
+// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.2.0
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -10,6 +10,26 @@ document.addEventListener('DOMContentLoaded', () => {
   const breadcrumbContent = document.getElementById('breadcrumbContent');
   const breadcrumbDisplay = document.getElementById('breadcrumbDisplay');
   const dirtyIndicator = document.getElementById('dirtyIndicator');
+  
+  // Acciones rápidas (estilo openFile de Antigravity)
+  const btnSearch = document.getElementById('btnSearch');
+  const btnCopyContent = document.getElementById('btnCopyContent');
+  const btnCopyPath = document.getElementById('btnCopyPath');
+  const btnDownload = document.getElementById('btnDownload');
+  const btnShowInExplorer = document.getElementById('btnShowInExplorer');
+  const btnFormatTable = document.getElementById('btnFormatTable');
+  const actionSubDivider = document.getElementById('actionSubDivider');
+
+  // Elementos de búsqueda flotante
+  const editorSearchBox = document.getElementById('editorSearchBox');
+  const searchInput = document.getElementById('searchInput');
+  const searchMatchesCount = document.getElementById('searchMatchesCount');
+  const btnSearchPrev = document.getElementById('btnSearchPrev');
+  const btnSearchNext = document.getElementById('btnSearchNext');
+  const btnCloseSearch = document.getElementById('btnCloseSearch');
+
+  // Notificación Toast
+  const studioToast = document.getElementById('studioToast');
   
   const btnToggleView = document.getElementById('btnToggleView');
   const toggleIconSlot = document.getElementById('toggleIconSlot');
@@ -26,15 +46,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const viewEmpty = document.getElementById('viewEmpty');
   const viewCode = document.getElementById('viewCode');
   const viewPreview = document.getElementById('viewPreview');
+  const viewMarkdownPreview = document.getElementById('viewMarkdownPreview');
+  const markdownPreviewBody = document.getElementById('markdownPreviewBody');
+  const btnReloadMdPreview = document.getElementById('btnReloadMdPreview');
   const viewPdf = document.getElementById('viewPdf');
 
-  // Editor de código
-  const codeEditor = document.getElementById('codeEditor');
-  const highlightCode = document.getElementById('highlightCode');
-  const highlightPre = document.getElementById('highlightPre');
-  const lineNumbers = document.getElementById('lineNumbers');
+  // Contenedor del Editor CodeMirror 6
+  const cmEditorMount = document.getElementById('cmEditorMount');
+  let cmView = null;
   
-  // Vista previa
+  // Vista previa HTML
   const previewFrame = document.getElementById('previewFrame');
   const previewUrlLabel = document.getElementById('previewUrlLabel');
   const btnReloadPreview = document.getElementById('btnReloadPreview');
@@ -67,9 +88,30 @@ document.addEventListener('DOMContentLoaded', () => {
   let originalContent = '';
   let isDirty = false;
   let allFiles = [];
-  let currentViewMode = 'empty'; // 'empty' | 'code' | 'preview' | 'pdf'
+  let workspaceTree = [];
+  let currentWorkspacePath = '';
+  const expandedFolders = new Set();
+  let defaultFoldersInitialized = false;
+  let currentViewMode = 'empty'; // 'empty' | 'code' | 'preview' | 'markdown' | 'pdf'
   let pendingFileToLoad = null;
-  let currentWorkspaceName = 'Workspace';
+  let currentWorkspaceName = 'mysterious-fermi';
+
+  // Inicializar CodeMirror 6
+  function initCodeMirror() {
+    if (!window.CodeMirror6 || cmView) return;
+    cmView = window.CodeMirror6.createEditor({
+      parent: cmEditorMount,
+      doc: '',
+      ext: '.txt',
+      onChange: (newDoc) => {
+        setDirty(newDoc !== originalContent);
+        updateStats();
+      },
+      onSave: () => {
+        saveCurrentFile();
+      }
+    });
+  }
 
   // Estado PDF.js
   let pdfDoc = null;
@@ -82,95 +124,93 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ==========================================================
-  // BIBLIOTECA DE ICONOS OFICIALES DE ANTIGRAVITY / VS CODE
+  // BIBLIOTECA DE ICONOS OFICIALES DE SETI UI & ANTIGRAVITY
+  // Basado en vs-seti-icon-theme y la fuente seti.woff
   // ==========================================================
-  function getFileIconSvg(ext) {
-    const e = (ext || '').toLowerCase();
+  function getSetiIconHtml(filename, ext) {
+    const fn = (filename || '').toLowerCase();
+    const e = (ext || (filename ? '.' + filename.split('.').pop() : '')).toLowerCase();
 
-    // 1. HTML / HTM (Icono </> naranja oficial como en la captura openFile)
-    if (e === '.html' || e === '.htm') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="#e44d26">
-          <path d="M4.854 4.146a.5.5 0 0 1 0 .708L1.707 8l3.147 3.146a.5.5 0 0 1-.708.708l-3.5-3.5a.5.5 0 0 1 0-.708l3.5-3.5a.5.5 0 0 1 .708 0zm6.292 0a.5.5 0 0 0 0 .708L14.293 8l-3.147 3.146a.5.5 0 0 0 .708.708l3.5-3.5a.5.5 0 0 0 0-.708l-3.5-3.5a.5.5 0 0 0-.708 0zM7.5 3h1l-2 10h-1l2-10z"/>
-        </svg>
-      `;
+    // 1. Coincidencias específicas por nombre de archivo
+    if (fn === 'readme.md' || fn === 'readme.txt' || fn === 'readme') {
+      return '<span class="seti-icon" style="color: #519aba;">\uE04D</span>'; // _info
+    }
+    if (fn === 'changelog.md' || fn === 'changelog.txt' || fn === 'changelog') {
+      return '<span class="seti-icon" style="color: #519aba;">\uE012</span>'; // _clock
+    }
+    if (fn.startsWith('license') || fn.startsWith('licence')) {
+      return '<span class="seti-icon" style="color: #cbcb41;">\uE05A</span>'; // _license
+    }
+    if (fn === 'package.json' || fn === 'tsconfig.json') {
+      return '<span class="seti-icon" style="color: #cbcb41;">\uE055</span>'; // _json
+    }
+    if (fn === '.gitignore' || fn === '.git') {
+      return '<span class="seti-icon" style="color: #e37933;">\uE034</span>'; // _git
     }
 
-    // 2. CSS (Escudo / símbolo azul)
-    if (e === '.css') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="#42a5f5">
-          <path fill-rule="evenodd" d="M2.5 1.5L3.7 13.5 8 15l4.3-1.5 1.2-12H2.5zm8.9 3.2l-.2 1.6H5.4l.2 1.5h5.5l-.5 4.8-2.6.8-2.6-.8-.2-2.4h1.5l.1 1.2 1.2.4 1.2-.4.2-2.1H4l-.5-4.6h7.9z"/>
-        </svg>
-      `;
+    // 2. Coincidencias por extensión (vs-seti-icon-theme oficial)
+    switch (e) {
+      case '.html':
+      case '.htm':
+        return '<span class="seti-icon" style="color: #e37933;">\uE048</span>'; // _html_3 (<> naranja oficial Antigravity)
+      case '.css':
+      case '.scss':
+      case '.less':
+        return '<span class="seti-icon" style="color: #519aba;">\uE01D</span>'; // _css (azul)
+      case '.js':
+      case '.mjs':
+      case '.cjs':
+        return '<span class="seti-icon" style="color: #cbcb41;">\uE051</span>'; // _javascript (amarillo)
+      case '.ts':
+        return '<span class="seti-icon" style="color: #519aba;">\uE099</span>'; // _typescript
+      case '.py':
+        return '<span class="seti-icon" style="color: #519aba;">\uE07B</span>'; // _python (azul serpiente)
+      case '.pdf':
+        return '<span class="seti-icon" style="color: #cc3e44;">\uE06D</span>'; // _pdf (rojo)
+      case '.json':
+        return '<span class="seti-icon" style="color: #cbcb41;">\uE055</span>'; // _json
+      case '.md':
+      case '.markdown':
+        return '<span class="seti-icon" style="color: #519aba;">\uE060</span>'; // _markdown
+      case '.svg':
+        return '<span class="seti-icon" style="color: #a074c4;">\uE091</span>'; // _svg
+      case '.png':
+      case '.jpg':
+      case '.jpeg':
+      case '.gif':
+      case '.webp':
+      case '.ico':
+      case '.bmp':
+        return '<span class="seti-icon" style="color: #a074c4;">\uE04C</span>'; // _image (morado)
+      case '.zip':
+      case '.tar':
+      case '.gz':
+      case '.7z':
+      case '.rar':
+        return '<span class="seti-icon" style="color: #6d8086;">\uE0A9</span>'; // _zip_1
+      case '.xml':
+        return '<span class="seti-icon" style="color: #e37933;">\uE0A5</span>'; // _xml
+      case '.yaml':
+      case '.yml':
+        return '<span class="seti-icon" style="color: #a074c4;">\uE0A7</span>'; // _yml
+      case '.sh':
+      case '.bash':
+      case '.zsh':
+        return '<span class="seti-icon" style="color: #8dc149;">\uE089</span>'; // _shell
+      case '.sql':
+        return '<span class="seti-icon" style="color: #f55385;">\uE022</span>'; // _db
+      case '.txt':
+      case '.log':
+      case '.conf':
+      case '.ini':
+        return '<span class="seti-icon" style="color: #6d8086;">\uE019</span>'; // _config
+      default:
+        return '<span class="seti-icon" style="color: #d4d7d6;">\uE023</span>'; // _default
     }
-
-    // 3. JavaScript (JS amarillo)
-    if (e === '.js') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14">
-          <rect width="16" height="16" rx="2" fill="#f7df1e"/>
-          <path fill="#000" d="M4 11.5c.5.4 1.1.7 1.8.7 1 0 1.6-.5 1.6-1.5v-4.7H6v4.6c0 .4-.2.6-.6.6-.3 0-.6-.1-.8-.3l-.6.6zm4.9-.8c.5.3 1.1.6 1.8.6.9 0 1.5-.4 1.5-1.1 0-.7-.5-.9-1.3-1.3-1.1-.4-1.7-1.7-1.9 0-1.1.9-1.9 2.2-1.9.7 0 1.3.2 1.7.5l-.4.9c-.3-.3-.8-.4-1.3-.4-.7 0-1.2.4-1.2.9 0 .5.4.8 1.2 1.1 1.1.5 1.9 1 1.9 2 0 1.2-.9 2-2.5 2-.8 0-1.5-.3-2-.7l.5-.8z"/>
-        </svg>
-      `;
-    }
-
-    // 4. Python (Serpientes azul y amarilla oficiales)
-    if (e === '.py') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14">
-          <path fill="#3776ab" d="M8 1.3c-2.1 0-3.4.5-3.4 1.5v1.2h3.5v.5H3c-1.3 0-2.3 1-2.3 2.5 0 1.5.9 2.5 2.3 2.5h.9v-1.1c0-1.4 1.1-2.5 2.5-2.5h3.4c1.1 0 2-.9 2-2V2.8C11.8 1.8 10.4 1.3 8 1.3zm-1 1c.3 0 .6.3.6.6s-.3.6-.6.6-.6-.3-.6-.6.3-.6.6-.6z"/>
-          <path fill="#ffd343" d="M8 14.7c2.1 0 3.4-.5 3.4-1.5V12H7.9v-.5H13c1.3 0 2.3-1 2.3-2.5 0-1.5-.9-2.5-2.3-2.5h-.9v1.1c0 1.4-1.1 2.5-2.5 2.5H6.2c-1.1 0-2 .9-2 2v1.6c0 1 1.4 1.5 3.8 1.5zm1-1c-.3 0-.6-.3-.6-.6s.3-.6.6-.6.6.3.6.6-.3.6-.6.6z"/>
-        </svg>
-      `;
-    }
-
-    // 5. PDF (Documento PDF rojo oficial)
-    if (e === '.pdf') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="#e53935">
-          <path fill-rule="evenodd" d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5L14 4.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5h-2zM5.5 8h1.2c.7 0 1.1.3 1.1.9 0 .6-.4.9-1.1.9H6.3v1.2H5.5V8zm.8 1.2h.4c.3 0 .5-.1.5-.3s-.2-.3-.5-.3h-.4v.6zm2.7-1.2h1.2c.8 0 1.3.4 1.3 1.5 0 1.1-.5 1.5-1.3 1.5H9V8zm.8 2.4h.4c.4 0 .7-.2.7-.9s-.3-.9-.7-.9h-.4v1.8z"/>
-        </svg>
-      `;
-    }
-
-    // 6. JSON (Llaves doradas)
-    if (e === '.json') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="#cbcb41">
-          <path d="M4 2h1.5v1.5H4v3c0 .8-.7 1.5-1.5 1.5.8 0 1.5.7 1.5 1.5v3h1.5V14H4c-.8 0-1.5-.7-1.5-1.5v-2.3c0-.4-.3-.7-.7-.7v-1c.4 0 .7-.3.7-.7V3.5C2.5 2.7 3.2 2 4 2zm8 0c.8 0 1.5.7 1.5 1.5v2.3c0 .4.3.7.7.7v1c-.4 0-.7.3-.7.7v2.3c0 .8-.7 1.5-1.5 1.5h-1.5v-1.5H12v-3c0-.8.7-1.5 1.5-1.5-.8 0-1.5-.7-1.5-1.5v-3H10.5V2H12z"/>
-        </svg>
-      `;
-    }
-
-    // 7. Markdown (Icono M y flecha)
-    if (e === '.md') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="#42a5f5">
-          <path fill-rule="evenodd" d="M1 3.5A1.5 1.5 0 0 1 2.5 2h11A1.5 1.5 0 0 1 15 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 12.5v-9zM2.5 3a.5.5 0 0 0-.5.5v9a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5v-9a.5.5 0 0 0-.5-.5h-11zM3 11V5h1.5l1.5 2 1.5-2H9v6H7.5V7.5L6 9.5 4.5 7.5V11H3zm8-2.5V5h1.5v3.5H14L12 11 10 8.5h1z"/>
-        </svg>
-      `;
-    }
-
-    // 8. Imágenes (.png, .jpg, .svg)
-    if (e === '.png' || e === '.jpg' || e === '.svg') {
-      return `
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="#b39ddb">
-          <path fill-rule="evenodd" d="M14 2H2a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1zM2 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2H2zm11 11H3l3.5-4.5 2.5 3 2-2.5 2 4zm-7.5-6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/>
-        </svg>
-      `;
-    }
-
-    // 9. Genérico / Texto
-    return `
-      <svg viewBox="0 0 16 16" width="14" height="14" fill="#90a4ae">
-        <path fill-rule="evenodd" d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5L14 4.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5h-2zM5 8h6v1H5V8zm0 2h6v1H5v-1z"/>
-      </svg>
-    `;
   }
 
   // ==========================================================
-  // RENDERIZADO DE RUTA ESTILO OPENFILE (c: › Users › ... › </> file.ext)
+  // RENDERIZADO DEL NOMBRE DEL ARCHIVO EN CABECERA (SOLO NOMBRE E ICONO)
   // ==========================================================
   function updateBreadcrumbRoute(fileItem) {
     if (!fileItem) {
@@ -183,63 +223,156 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const fullPath = fileItem.fullPath || '';
-    const normalized = fullPath.replace(/\//g, '\\');
-    const parts = normalized.split('\\').filter(Boolean);
-
-    if (parts.length === 0) {
-      breadcrumbContent.innerHTML = `<span class="path-filename">${fileItem.name}</span>`;
-      return;
-    }
-
-    const fileName = parts[parts.length - 1];
-    const dirSegments = parts.slice(0, parts.length - 1);
-
-    let html = '';
-    dirSegments.forEach(seg => {
-      html += `<span class="breadcrumb-segment">${seg}</span><span class="breadcrumb-sep">›</span>`;
-    });
-
-    const iconSvg = getFileIconSvg(fileItem.ext);
-    html += `
-      <span class="file-icon-slot">${iconSvg}</span>
-      <span class="path-filename">${fileName}</span>
+    const iconHtml = getSetiIconHtml(fileItem.name, fileItem.ext);
+    
+    // Solo el icono de Seti y el nombre del archivo activo
+    breadcrumbContent.innerHTML = `
+      <span class="file-icon-slot">${iconHtml}</span>
+      <span class="path-filename">${fileItem.name}</span>
     `;
 
-    breadcrumbContent.innerHTML = html;
     breadcrumbDisplay.setAttribute('data-tooltip', fullPath);
     btnCloseFile.style.display = 'flex';
     fileHeaderDivider.style.display = 'block';
   }
 
   // ==========================================================
-  // RENDERIZADO DEL PANEL LATERAL DE ARCHIVOS (WORKSPACE EXPLORER)
+  // ÁRBOL JERÁRQUICO DE CARPETAS Y ARCHIVOS (TOGGLE SIDEBAR)
   // ==========================================================
-  function renderFileExplorer() {
-    explorerFileList.innerHTML = '';
-    if (allFiles.length === 0) {
-      explorerFileList.innerHTML = '<div style="padding: 10px; font-size: 11px; color: var(--text-muted);">No hay archivos en el proyecto</div>';
-      return;
+  function renderTreeNode(node, container, level = 0) {
+    const isFolder = node.type === 'folder';
+    const nodeEl = document.createElement('div');
+    nodeEl.className = 'tree-node';
+
+    const rowEl = document.createElement('div');
+    rowEl.className = 'tree-row' + (isFolder ? ' tree-folder' : ' tree-file');
+    rowEl.style.paddingLeft = `${6 + level * 14}px`;
+
+    if (!isFolder && currentFile && currentFile.fullPath === node.fullPath) {
+      rowEl.classList.add('active');
     }
 
-    allFiles.forEach(file => {
-      const item = document.createElement('div');
-      item.className = 'explorer-item';
-      if (currentFile && currentFile.fullPath === file.fullPath) {
-        item.classList.add('active');
+    if (isFolder) {
+      const isExpanded = expandedFolders.has(node.fullPath);
+      const twistie = document.createElement('span');
+      twistie.className = 'tree-twistie' + (isExpanded ? '' : ' collapsed');
+      twistie.innerHTML = '<i class="codicon codicon-chevron-down"></i>';
+
+      const folderIcon = document.createElement('span');
+      folderIcon.className = 'tree-icon tree-icon-folder';
+      folderIcon.innerHTML = `<i class="codicon ${isExpanded ? 'codicon-folder-opened' : 'codicon-folder'}"></i>`;
+
+      const label = document.createElement('span');
+      label.className = 'tree-label';
+      label.textContent = node.name;
+      label.title = node.fullPath;
+
+      rowEl.appendChild(twistie);
+      rowEl.appendChild(folderIcon);
+      rowEl.appendChild(label);
+
+      const childrenContainer = document.createElement('div');
+      childrenContainer.className = 'tree-children' + (isExpanded ? '' : ' collapsed');
+
+      if (Array.isArray(node.children) && node.children.length > 0) {
+        node.children.forEach(child => {
+          renderTreeNode(child, childrenContainer, level + 1);
+        });
       }
 
-      const iconSvg = getFileIconSvg(file.ext);
-      item.innerHTML = `
-        <span class="explorer-item-icon">${iconSvg}</span>
-        <span class="explorer-item-name" title="${file.fullPath}">${file.name}</span>
-      `;
-
-      item.addEventListener('click', () => {
-        requestLoadFile(file);
+      rowEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (expandedFolders.has(node.fullPath)) {
+          expandedFolders.delete(node.fullPath);
+        } else {
+          expandedFolders.add(node.fullPath);
+        }
+        renderFileExplorer();
       });
 
-      explorerFileList.appendChild(item);
+      nodeEl.appendChild(rowEl);
+      nodeEl.appendChild(childrenContainer);
+    } else {
+      const twistieSpacer = document.createElement('span');
+      twistieSpacer.className = 'tree-twistie empty';
+
+      const fileIcon = document.createElement('span');
+      fileIcon.className = 'tree-icon';
+      fileIcon.innerHTML = getSetiIconHtml(node.name, node.ext);
+
+      const label = document.createElement('span');
+      label.className = 'tree-label';
+      label.textContent = node.name;
+      label.title = node.fullPath;
+
+      rowEl.appendChild(twistieSpacer);
+      rowEl.appendChild(fileIcon);
+      rowEl.appendChild(label);
+
+      rowEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        requestLoadFile(node);
+      });
+
+      nodeEl.appendChild(rowEl);
+    }
+
+    container.appendChild(nodeEl);
+  }
+
+  function renderFileExplorer() {
+    explorerFileList.innerHTML = '';
+
+    const rootFullPath = currentWorkspacePath || 'root';
+    const isRootExpanded = expandedFolders.has(rootFullPath);
+
+    const rootNode = document.createElement('div');
+    rootNode.className = 'tree-node';
+
+    const rootRow = document.createElement('div');
+    rootRow.className = 'tree-row tree-folder';
+    rootRow.style.paddingLeft = '6px';
+
+    const rootTwistie = document.createElement('span');
+    rootTwistie.className = 'tree-twistie' + (isRootExpanded ? '' : ' collapsed');
+    rootTwistie.innerHTML = '<i class="codicon codicon-chevron-down"></i>';
+
+    const rootFolderIcon = document.createElement('span');
+    rootFolderIcon.className = 'tree-icon tree-icon-folder';
+    rootFolderIcon.innerHTML = `<i class="codicon ${isRootExpanded ? 'codicon-folder-opened' : 'codicon-folder'}"></i>`;
+
+    const rootLabel = document.createElement('span');
+    rootLabel.className = 'tree-label';
+    rootLabel.textContent = currentWorkspaceName;
+    rootLabel.title = currentWorkspacePath;
+
+    rootRow.appendChild(rootTwistie);
+    rootRow.appendChild(rootFolderIcon);
+    rootRow.appendChild(rootLabel);
+
+    const rootChildren = document.createElement('div');
+    rootChildren.className = 'tree-children' + (isRootExpanded ? '' : ' collapsed');
+
+    if (workspaceTree.length === 0) {
+      rootChildren.innerHTML = '<div style="padding: 6px 18px; font-size: 11px; color: var(--text-muted);">Sin archivos</div>';
+    } else {
+      workspaceTree.forEach(node => {
+        renderTreeNode(node, rootChildren, 1);
+      });
+    }
+
+    rootRow.addEventListener('click', () => {
+      if (expandedFolders.has(rootFullPath)) {
+        expandedFolders.delete(rootFullPath);
+      } else {
+        expandedFolders.add(rootFullPath);
+      }
+      renderFileExplorer();
     });
+
+    rootNode.appendChild(rootRow);
+    rootNode.appendChild(rootChildren);
+    explorerFileList.appendChild(rootNode);
   }
 
   // Alternar visibilidad del panel lateral de archivos
@@ -264,6 +397,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // ==========================================================
   // SINCRONIZACIÓN DE TEMA
   // ==========================================================
+  // ==========================================================
+  // GESTIÓN DE ESTADÍSTICAS Y TEMA
+  // ==========================================================
   function updateThemeDisplay() {
     const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     themeIndicator.textContent = isDark ? 'Tema: Oscuro (Antigravity)' : 'Tema: Claro (Antigravity)';
@@ -274,41 +410,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   updateThemeDisplay();
 
-  // ==========================================================
-  // GESTIÓN DE NÚMEROS DE LÍNEA Y RESALTADO DE SINTAXIS
-  // ==========================================================
-  function updateLineNumbers() {
-    const lines = (codeEditor.value || '').split('\n').length;
-    let numbersHtml = '';
-    for (let i = 1; i <= lines; i++) {
-      numbersHtml += i + '\n';
-    }
-    lineNumbers.textContent = numbersHtml;
-  }
-
-  function updateHighlight() {
-    const code = codeEditor.value || '';
-    const ext = currentFile ? (currentFile.ext || '').toLowerCase() : '';
-    const langClass = PRISM_LANG_MAP[ext] || 'language-none';
-    
-    highlightCode.className = langClass;
-
-    if (window.Prism && langClass !== 'language-none') {
-      const langKey = langClass.replace('language-', '');
-      const grammar = Prism.languages[langKey];
-      if (grammar) {
-        highlightCode.innerHTML = Prism.highlight(code, grammar, langKey) + '\n';
-      } else {
-        highlightCode.textContent = code + '\n';
-      }
-    } else {
-      highlightCode.textContent = code + '\n';
-    }
-
-    updateLineNumbers();
-    updateStats();
-  }
-
   function updateStats() {
     if (currentViewMode === 'pdf') {
       editorStatsLabel.textContent = `Documento PDF (Pág. ${currentPdfPage}/${pdfDoc ? pdfDoc.numPages : 1})`;
@@ -318,17 +419,11 @@ document.addEventListener('DOMContentLoaded', () => {
       editorStatsLabel.textContent = 'Sin documento activo';
       return;
     }
-    const text = codeEditor.value || '';
-    const lines = text.split('\n').length;
-    const chars = text.length;
+    const text = cmView ? window.CodeMirror6.getEditorDoc(cmView) : (originalContent || '');
+    const lines = text ? text.split('\n').length : 0;
+    const chars = text ? text.length : 0;
     editorStatsLabel.textContent = `Líneas: ${lines} | Caracteres: ${chars}`;
   }
-
-  codeEditor.addEventListener('scroll', () => {
-    highlightPre.scrollTop = codeEditor.scrollTop;
-    highlightPre.scrollLeft = codeEditor.scrollLeft;
-    lineNumbers.scrollTop = codeEditor.scrollTop;
-  });
 
   // ==========================================================
   // CARGA Y EXPLORACIÓN DE ARCHIVOS
@@ -338,23 +433,29 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await fetch('/api/files');
       const data = await res.json();
       allFiles = data.files || [];
+      workspaceTree = data.tree || [];
 
       if (data.workspace) {
-        const parts = data.workspace.replace(/\//g, '\\').split('\\').filter(Boolean);
-        if (parts.length > 0) {
-          currentWorkspaceName = parts[parts.length - 1];
-          explorerTitle.textContent = `${currentWorkspaceName} ▾`;
-        }
+        currentWorkspacePath = data.workspace;
+        currentWorkspaceName = data.rootName || 'mysterious-fermi';
+        explorerTitle.textContent = 'Workspace ▾';
       }
 
-      // Ordenar: HTML primero, luego PDF, CSS, JS, Python, etc.
-      allFiles.sort((a, b) => {
-        const order = { '.html': 1, '.pdf': 2, '.css': 3, '.js': 4, '.py': 5 };
-        const orderA = order[a.ext] || 99;
-        const orderB = order[b.ext] || 99;
-        if (orderA !== orderB) return orderA - orderB;
-        return a.relPath.localeCompare(b.relPath);
-      });
+      // Por defecto, expandir la raíz y las carpetas de primer y segundo nivel
+      if (!defaultFoldersInitialized) {
+        expandedFolders.add(currentWorkspacePath);
+        workspaceTree.forEach(item => {
+          if (item.type === 'folder') {
+            expandedFolders.add(item.fullPath);
+            if (Array.isArray(item.children)) {
+              item.children.forEach(sub => {
+                if (sub.type === 'folder') expandedFolders.add(sub.fullPath);
+              });
+            }
+          }
+        });
+        defaultFoldersInitialized = true;
+      }
 
       renderFileExplorer();
 
@@ -372,20 +473,205 @@ document.addEventListener('DOMContentLoaded', () => {
     currentFile = null;
     originalContent = '';
     setDirty(false);
-    codeEditor.value = '';
-    highlightCode.textContent = '';
-    lineNumbers.textContent = '1';
+    
+    if (cmView && window.CodeMirror6) {
+      window.CodeMirror6.setEditorDoc(cmView, '');
+    }
+
     previewFrame.src = 'about:blank';
+    markdownPreviewBody.innerHTML = '';
     pdfDoc = null;
 
     btnToggleView.style.display = 'none';
     btnSave.style.display = 'none';
+    btnSearch.style.display = 'none';
+    btnCopyContent.style.display = 'none';
+    btnCopyPath.style.display = 'none';
+    btnDownload.style.display = 'none';
+    btnShowInExplorer.style.display = 'none';
+    btnFormatTable.style.display = 'none';
+    actionSubDivider.style.display = 'none';
+    closeSearch();
 
     updateBreadcrumbRoute(null);
     renderFileExplorer();
     setMode('empty');
     updateStats();
   }
+
+  // Notificación Toast flotante
+  let toastTimeout = null;
+  function showToast(message, duration = 2200) {
+    if (!studioToast) return;
+    if (toastTimeout) clearTimeout(toastTimeout);
+    studioToast.textContent = message;
+    studioToast.style.display = 'block';
+    toastTimeout = setTimeout(() => {
+      studioToast.style.display = 'none';
+      toastTimeout = null;
+    }, duration);
+  }
+
+  // Funciones de acción rápida de cabecera
+  btnCopyContent.addEventListener('click', async () => {
+    if (!currentFile) return;
+    try {
+      const text = currentFile.ext === '.pdf' 
+        ? currentFile.fullPath 
+        : (cmView ? window.CodeMirror6.getEditorDoc(cmView) : originalContent);
+      await navigator.clipboard.writeText(text);
+      showToast('✓ Contenido copiado al portapapeles');
+    } catch (_) {
+      showToast('No se pudo acceder al portapapeles');
+    }
+  });
+
+  btnCopyPath.addEventListener('click', async () => {
+    if (!currentFile) return;
+    try {
+      await navigator.clipboard.writeText(currentFile.fullPath);
+      showToast('✓ Ruta copiada al portapapeles');
+    } catch (_) {
+      showToast('No se pudo acceder al portapapeles');
+    }
+  });
+
+  btnDownload.addEventListener('click', () => {
+    if (!currentFile) return;
+    const a = document.createElement('a');
+    a.href = `/api/file?path=${encodeURIComponent(currentFile.fullPath)}&raw=1`;
+    a.download = currentFile.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast(`✓ Descargando ${currentFile.name}...`);
+  });
+
+  btnShowInExplorer.addEventListener('click', async () => {
+    if (!currentFile) return;
+    try {
+      const res = await fetch(`/api/reveal?path=${encodeURIComponent(currentFile.fullPath)}`);
+      if (res.ok) {
+        showToast('✓ Abierto en el Explorador de archivos');
+      } else {
+        showToast('Ubicación: ' + currentFile.fullPath);
+      }
+    } catch (_) {
+      showToast('Ubicación: ' + currentFile.fullPath);
+    }
+  });
+
+  // Botón de Formatear / Insertar Tabla Markdown
+  btnFormatTable.addEventListener('click', () => {
+    if (!cmView || !window.MarkdownTableEditor) return;
+    const success = window.MarkdownTableEditor.formatCurrentTableInEditor(cmView);
+    if (success) {
+      showToast('✓ Tabla Markdown formateada');
+    } else {
+      window.MarkdownTableEditor.insertSampleTable(cmView);
+      showToast('✓ Plantilla de tabla Markdown insertada');
+    }
+  });
+
+  // Funciones de búsqueda flotante
+  let searchMatches = [];
+  let currentMatchIndex = -1;
+
+  function openSearch() {
+    if (!currentFile || currentFile.ext === '.pdf') return;
+    editorSearchBox.style.display = 'flex';
+    searchInput.focus();
+    searchInput.select();
+    executeSearch();
+  }
+
+  function closeSearch() {
+    editorSearchBox.style.display = 'none';
+    searchInput.value = '';
+    searchMatchesCount.textContent = '0/0';
+    searchMatches = [];
+    currentMatchIndex = -1;
+    if (cmView) cmView.focus();
+  }
+
+  btnSearch.addEventListener('click', () => {
+    if (editorSearchBox.style.display === 'none') {
+      openSearch();
+    } else {
+      closeSearch();
+    }
+  });
+
+  btnCloseSearch.addEventListener('click', closeSearch);
+
+  function executeSearch() {
+    const query = searchInput.value;
+    if (!query) {
+      searchMatchesCount.textContent = '0/0';
+      searchMatches = [];
+      currentMatchIndex = -1;
+      return;
+    }
+
+    const content = cmView ? window.CodeMirror6.getEditorDoc(cmView) : (originalContent || '');
+    const lowerContent = content.toLowerCase();
+    const lowerQuery = query.toLowerCase();
+    searchMatches = [];
+
+    let pos = 0;
+    while ((pos = lowerContent.indexOf(lowerQuery, pos)) !== -1) {
+      searchMatches.push(pos);
+      pos += query.length;
+    }
+
+    if (searchMatches.length > 0) {
+      currentMatchIndex = 0;
+      searchMatchesCount.textContent = `1/${searchMatches.length}`;
+      highlightMatch(currentMatchIndex);
+    } else {
+      currentMatchIndex = -1;
+      searchMatchesCount.textContent = '0/0';
+    }
+  }
+
+  function highlightMatch(idx) {
+    if (idx < 0 || idx >= searchMatches.length || !cmView) return;
+    const pos = searchMatches[idx];
+    const len = searchInput.value.length;
+    cmView.focus();
+    cmView.dispatch({
+      selection: { anchor: pos, head: pos + len },
+      scrollIntoView: true
+    });
+  }
+
+  function nextMatch() {
+    if (searchMatches.length === 0) return;
+    currentMatchIndex = (currentMatchIndex + 1) % searchMatches.length;
+    searchMatchesCount.textContent = `${currentMatchIndex + 1}/${searchMatches.length}`;
+    highlightMatch(currentMatchIndex);
+  }
+
+  function prevMatch() {
+    if (searchMatches.length === 0) return;
+    currentMatchIndex = (currentMatchIndex - 1 + searchMatches.length) % searchMatches.length;
+    searchMatchesCount.textContent = `${currentMatchIndex + 1}/${searchMatches.length}`;
+    highlightMatch(currentMatchIndex);
+  }
+
+  searchInput.addEventListener('input', executeSearch);
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (e.shiftKey) prevMatch();
+      else nextMatch();
+    } else if (e.key === 'Escape') {
+      closeSearch();
+    }
+  });
+
+  btnSearchNext.addEventListener('click', nextMatch);
+  btnSearchPrev.addEventListener('click', prevMatch);
 
   // Solicitar cargar un archivo verificando cambios pendientes
   function requestLoadFile(fileItem) {
@@ -410,19 +696,34 @@ document.addEventListener('DOMContentLoaded', () => {
     renderFileExplorer();
 
     const ext = (fileItem.ext || '').toLowerCase();
+    const isMarkdown = (ext === '.md' || ext === '.markdown');
+    const isHtml = (ext === '.html' || ext === '.htm');
+
+    // Mostrar acciones horizontales
+    btnCopyContent.style.display = 'flex';
+    btnCopyPath.style.display = 'flex';
+    btnDownload.style.display = 'flex';
+    btnShowInExplorer.style.display = 'flex';
+    actionSubDivider.style.display = 'block';
+
+    // Botón de formateo de tablas visible solo en Markdown
+    btnFormatTable.style.display = isMarkdown ? 'flex' : 'none';
 
     // 1. Caso: Documento PDF
     if (ext === '.pdf') {
       btnSave.style.display = 'none';
       btnToggleView.style.display = 'none';
+      btnSearch.style.display = 'none';
+      closeSearch();
       setMode('pdf');
       loadPdfDocument(fileItem.fullPath);
       return;
     }
 
-    // 2. Caso: Archivo de texto/código (HTML, CSS, JS, PY, JSON, etc.)
+    // 2. Caso: Archivo de texto/código (HTML, CSS, JS, PY, JSON, MD, etc.)
     btnSave.style.display = 'flex';
-    btnToggleView.style.display = ext === '.html' ? 'flex' : 'none';
+    btnToggleView.style.display = (isHtml || isMarkdown) ? 'flex' : 'none';
+    btnSearch.style.display = 'flex';
 
     try {
       const res = await fetch(`/api/file?path=${encodeURIComponent(fileItem.fullPath)}`);
@@ -430,11 +731,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
 
       originalContent = data.content;
-      codeEditor.value = data.content;
-      updateHighlight();
 
-      if (currentViewMode === 'preview' && ext === '.html') {
+      // Inicializar CodeMirror 6 si no existe
+      if (!cmView) initCodeMirror();
+      if (cmView && window.CodeMirror6) {
+        window.CodeMirror6.setEditorLanguage(cmView, fileItem.ext);
+        window.CodeMirror6.setEditorDoc(cmView, data.content);
+      }
+
+      if (currentViewMode === 'preview' && isHtml) {
         renderLivePreview();
+      } else if (currentViewMode === 'markdown' && isMarkdown) {
+        renderMarkdownPreview();
       } else {
         setMode('code');
       }
@@ -552,7 +860,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ==========================================================
-  // CAMBIO DINÁMICO DE MODO (CÓDIGO <-> VISTA WEB / PDF / EMPTY)
+  // CAMBIO DINÁMICO DE MODO (CÓDIGO <-> VISTA WEB / MARKDOWN / PDF / EMPTY)
   // ==========================================================
   function setMode(mode) {
     currentViewMode = mode;
@@ -560,30 +868,34 @@ document.addEventListener('DOMContentLoaded', () => {
     viewEmpty.classList.remove('active');
     viewCode.classList.remove('active');
     viewPreview.classList.remove('active');
+    viewMarkdownPreview.classList.remove('active');
     viewPdf.classList.remove('active');
     btnToggleView.classList.remove('active-preview');
+
+    const ext = currentFile ? (currentFile.ext || '').toLowerCase() : '';
+    const isMarkdown = (ext === '.md' || ext === '.markdown');
 
     if (mode === 'empty') {
       viewEmpty.classList.add('active');
     } else if (mode === 'code') {
       viewCode.classList.add('active');
-      btnToggleView.setAttribute('data-tooltip', 'Vista previa en navegador');
-      toggleIconSlot.innerHTML = `
-        <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor">
-          <path fill-rule="evenodd" clip-rule="evenodd" d="M1 2.5a.5.5 0 0 1 .5-.5h13a.5.5 0 0 1 .5.5v11a.5.5 0 0 1-.5.5h-13a.5.5 0 0 1-.5-.5v-11zM2 3v2h12V3H2zm0 3v7h12V6H2zm3 2a.5.5 0 0 0 0 1h6a.5.5 0 0 0 0-1H5zm0 2.5a.5.5 0 0 0 0 1h4a.5.5 0 0 0 0-1H5z"/>
-        </svg>
-      `;
-      setTimeout(() => codeEditor.focus(), 50);
+      btnToggleView.setAttribute('data-tooltip', isMarkdown ? 'Vista previa Markdown' : 'Vista previa en navegador');
+      toggleIconSlot.innerHTML = isMarkdown ? '<i class="codicon codicon-eye"></i>' : '<i class="codicon codicon-browser"></i>';
+      setTimeout(() => { if (cmView) cmView.focus(); }, 50);
     } else if (mode === 'preview') {
+      // Vista en vivo navegador HTML
       viewPreview.classList.add('active');
       btnToggleView.classList.add('active-preview');
-      btnToggleView.setAttribute('data-tooltip', 'Ver código');
-      toggleIconSlot.innerHTML = `
-        <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor">
-          <path fill-rule="evenodd" clip-rule="evenodd" d="M4.854 4.146a.5.5 0 0 1 0 .708L1.707 8l3.147 3.146a.5.5 0 0 1-.708.708l-3.5-3.5a.5.5 0 0 1 0-.708l3.5-3.5a.5.5 0 0 1 .708 0zm6.292 0a.5.5 0 0 0 0 .708L14.293 8l-3.147 3.146a.5.5 0 0 0 .708.708l3.5-3.5a.5.5 0 0 0 0-.708l-3.5-3.5a.5.5 0 0 0-.708 0zm-4.72 9.47l3-11 .948.258-3 11-.948-.258z"/>
-        </svg>
-      `;
+      btnToggleView.setAttribute('data-tooltip', 'Ver código fuente');
+      toggleIconSlot.innerHTML = '<i class="codicon codicon-edit"></i>';
       renderLivePreview();
+    } else if (mode === 'markdown') {
+      // Vista previa renderizada Markdown
+      viewMarkdownPreview.classList.add('active');
+      btnToggleView.classList.add('active-preview');
+      btnToggleView.setAttribute('data-tooltip', 'Editar Markdown');
+      toggleIconSlot.innerHTML = '<i class="codicon codicon-edit"></i>';
+      renderMarkdownPreview();
     } else if (mode === 'pdf') {
       viewPdf.classList.add('active');
     }
@@ -592,9 +904,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function toggleView() {
+    if (!currentFile) return;
+    const ext = (currentFile.ext || '').toLowerCase();
+    const isMarkdown = (ext === '.md' || ext === '.markdown');
+
     if (currentViewMode === 'code') {
-      setMode('preview');
-    } else if (currentViewMode === 'preview') {
+      setMode(isMarkdown ? 'markdown' : 'preview');
+    } else {
       setMode('code');
     }
   }
@@ -602,7 +918,7 @@ document.addEventListener('DOMContentLoaded', () => {
   btnToggleView.addEventListener('click', toggleView);
 
   function renderLivePreview() {
-    if (!currentFile || currentFile.ext !== '.html') return;
+    if (!currentFile || (currentFile.ext !== '.html' && currentFile.ext !== '.htm')) return;
     previewUrlLabel.textContent = `🌐 Vista en vivo: ${currentFile.relPath}`;
     previewFrame.src = `/live-view?path=${encodeURIComponent(currentFile.fullPath)}`;
   }
@@ -611,6 +927,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (previewFrame.src) {
       previewFrame.src = previewFrame.src;
     }
+  });
+
+  function renderMarkdownPreview() {
+    if (!currentFile || !window.marked) return;
+    const text = cmView ? window.CodeMirror6.getEditorDoc(cmView) : (originalContent || '');
+    markdownPreviewBody.innerHTML = marked.parse(text);
+  }
+
+  btnReloadMdPreview.addEventListener('click', () => {
+    renderMarkdownPreview();
   });
 
   // ==========================================================
@@ -634,7 +960,7 @@ document.addEventListener('DOMContentLoaded', () => {
   async function saveCurrentFile() {
     if (!currentFile || currentFile.ext === '.pdf') return;
 
-    const contentToSave = codeEditor.value;
+    const contentToSave = cmView ? window.CodeMirror6.getEditorDoc(cmView) : originalContent;
     saveStatusIndicator.textContent = 'Guardando...';
 
     try {
@@ -659,6 +985,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
       btnSave.style.transform = 'scale(0.85)';
       setTimeout(() => { btnSave.style.transform = ''; }, 150);
+
+      // Si está en vista previa de Markdown, actualizar renderizado
+      if (currentViewMode === 'markdown') {
+        renderMarkdownPreview();
+      }
+
       return true;
     } catch (err) {
       console.error('[Workspace Studio] Error al guardar archivo:', err);
@@ -707,104 +1039,41 @@ document.addEventListener('DOMContentLoaded', () => {
     closeDocument();
   });
 
-  // ==========================================================
-  // DETECCIÓN DE CAMBIOS Y ATAJOS ESTILO VS CODE
-  // ==========================================================
-  codeEditor.addEventListener('input', () => {
-    updateHighlight();
-    const hasChanged = codeEditor.value !== originalContent;
-    setDirty(hasChanged);
-  });
-
-  codeEditor.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
-      e.preventDefault();
-      saveCurrentFile();
-      return;
-    }
-
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const start = codeEditor.selectionStart;
-      const end = codeEditor.selectionEnd;
-      const value = codeEditor.value;
-      const indentSize = (currentFile && currentFile.ext === '.py') ? 4 : 2;
-      const indentStr = ' '.repeat(indentSize);
-
-      if (!e.shiftKey) {
-        if (start === end) {
-          codeEditor.value = value.substring(0, start) + indentStr + value.substring(end);
-          codeEditor.selectionStart = codeEditor.selectionEnd = start + indentSize;
-        } else {
-          const startLineIndex = value.lastIndexOf('\n', start - 1) + 1;
-          const endLineIndex = value.indexOf('\n', end);
-          const endPos = endLineIndex === -1 ? value.length : endLineIndex;
-          const selectedText = value.substring(startLineIndex, endPos);
-          const indentedText = selectedText.split('\n').map(line => indentStr + line).join('\n');
-          codeEditor.value = value.substring(0, startLineIndex) + indentedText + value.substring(endPos);
-          codeEditor.selectionStart = start + indentSize;
-          codeEditor.selectionEnd = end + (indentedText.length - selectedText.length);
-        }
-      } else {
-        const startLineIndex = value.lastIndexOf('\n', start - 1) + 1;
-        const endLineIndex = value.indexOf('\n', end);
-        const endPos = endLineIndex === -1 ? value.length : endLineIndex;
-        const selectedText = value.substring(startLineIndex, endPos);
-        const unindentedText = selectedText.split('\n').map(line => {
-          if (line.startsWith(indentStr)) return line.substring(indentSize);
-          if (line.startsWith(' ')) return line.replace(/^ +/, '');
-          return line;
-        }).join('\n');
-        codeEditor.value = value.substring(0, startLineIndex) + unindentedText + value.substring(endPos);
-        codeEditor.selectionStart = Math.max(startLineIndex, start - indentSize);
-        codeEditor.selectionEnd = Math.max(startLineIndex, end - (selectedText.length - unindentedText.length));
-      }
-
-      updateHighlight();
-      setDirty(codeEditor.value !== originalContent);
-      return;
-    }
-
-    if (e.key === 'Enter') {
-      const start = codeEditor.selectionStart;
-      const value = codeEditor.value;
-      const lastLineStart = value.lastIndexOf('\n', start - 1) + 1;
-      const lastLine = value.substring(lastLineStart, start);
-      const matchIndent = lastLine.match(/^[ \t]+/);
-      if (matchIndent) {
-        e.preventDefault();
-        const indent = matchIndent[0];
-        codeEditor.value = value.substring(0, start) + '\n' + indent + value.substring(start);
-        codeEditor.selectionStart = codeEditor.selectionEnd = start + 1 + indent.length;
-        updateHighlight();
-        setDirty(codeEditor.value !== originalContent);
-      }
-    }
-  });
-
+  // Atajos globales de teclado
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();
       saveCurrentFile();
+    } else if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
+      e.preventDefault();
+      openSearch();
+    } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 't' || e.key === 'T')) {
+      // Atajo Ctrl+Shift+T para formatear tabla Markdown
+      if (currentFile && (currentFile.ext === '.md' || currentFile.ext === '.markdown') && cmView && window.MarkdownTableEditor) {
+        e.preventDefault();
+        const ok = window.MarkdownTableEditor.formatCurrentTableInEditor(cmView);
+        if (ok) showToast('✓ Tabla Markdown formateada');
+      }
+    } else if (e.key === 'Escape') {
+      if (editorSearchBox && editorSearchBox.style.display !== 'none') {
+        closeSearch();
+      }
     }
   });
 
   btnRefreshFiles.addEventListener('click', loadFiles);
 
-  // ==========================================================
-  // DESCARTAR CAMBIOS AL OCULTAR O CERRAR EL PANEL
-  // ==========================================================
+  // Descartar cambios al ocultar o cerrar el panel
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && isDirty && currentFile) {
-      codeEditor.value = originalContent;
+    if (document.hidden && isDirty && currentFile && cmView) {
+      window.CodeMirror6.setEditorDoc(cmView, originalContent);
       setDirty(false);
-      updateHighlight();
     }
   });
 
   window.addEventListener('beforeunload', () => {
-    if (isDirty && currentFile) {
-      codeEditor.value = originalContent;
+    if (isDirty && currentFile && cmView) {
+      window.CodeMirror6.setEditorDoc(cmView, originalContent);
       setDirty(false);
     }
   });

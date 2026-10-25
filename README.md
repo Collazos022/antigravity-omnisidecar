@@ -1,10 +1,10 @@
-# 💻 Workspace Studio v1.1.0
+# 💻 Workspace Studio v1.2.0
 
-[![Version](https://img.shields.io/badge/version-v1.1.0-blue.svg)](https://semver.org)
+[![Version](https://img.shields.io/badge/version-v1.2.0-blue.svg)](https://semver.org)
 [![Platform](https://img.shields.io/badge/platform-Antigravity%202.0-orange.svg)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> Suite de desarrollo y visualización para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Permite editar código manualmente con guardado a disco, alternar entre código HTML y vista en navegador, consultar documentos PDF directamente dentro de la aplicación, explorar carpetas y subcarpetas jerárquicas y ejecutar acciones rápidas de archivo.
+> Suite de desarrollo y visualización para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Permite editar código con **CodeMirror 6** (code folding, soporte Markdown y formateador inteligente de tablas), alternar entre código y vista previa (HTML y Markdown), consultar documentos PDF directamente dentro de la aplicación, explorar carpetas y subcarpetas jerárquicas y ejecutar acciones rápidas de archivo.
 
 ---
 
@@ -12,11 +12,13 @@
 
 | Característica | Descripción |
 | :--- | :--- |
+| **🚀 CodeMirror 6 Moderno** | Editor modular con plegado de código (*Code Folding*), números de línea, bracket matching, autocierre de etiquetas/llaves y tema dark `#121212`. |
+| **📝 Soporte Completo Markdown (.md)** | Edición con resaltado de sintaxis y vista previa renderizada en vivo con estilos GFM Dark GitHub. |
+| **📊 Editor de Tablas Markdown** | Formateador y alineador automático de tablas estilo `inkdrop-table-editor`, navegación celda a celda con <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> e inserción de filas (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>). |
 | **📁 Explorador Jerárquico de Carpetas** | Navegación multinivel con plegado y desplegado de directorios (*fold/unfold*), idéntico al toggle sidebar de `openFile`. |
 | **⚡ Acciones Rápidas Horizontales** | Iconos individuales para Copiar contenido, Copiar ruta, Descargar archivo, Búsqueda (<kbd>Ctrl</kbd>+<kbd>F</kbd>) y Abrir en Explorador de Windows. |
-| **✏️ Edición Manual de Código** | Editor integrado para archivos `.html`, `.css`, `.js`, `.py`, etc., con números de línea e indicador de cambios sin guardar. |
 | **💾 Guardado Directo en Disco** | Botón interactivo de guardado y atajo <kbd>Ctrl</kbd> + <kbd>S</kbd> que actualiza el archivo en el sistema de archivos real. |
-| **🌐 Vista Previa en Navegador** | Pestaña conmutada para ver el HTML renderizado con recarga automática al guardar (*Hot Reload*). |
+| **🌐 Vista Previa en Navegador** | Alterna entre código HTML y su renderizado interactivo con recarga automática al guardar (*Hot Reload*). |
 | **📄 Visor Integrado de PDFs** | Abre y lee documentos `.pdf` locales mediante PDF.js con navegación de páginas y controles de zoom. |
 | **🎨 Diseño Idéntico a openFile** | Paleta negra mate `#121212`, fuentes oficiales Codicons (`@vscode/codicons`) y Seti UI (`vs-seti-icon-theme`). |
 
@@ -43,12 +45,17 @@ Antigravity 2.0 detecta automáticamente el manifiesto `sidecar.json` y levanta 
 ## ⌨️ Guía de Uso y Atajos
 
 1. **Abrir el Panel:** Haz clic en el enlace `[📂 Abrir Workspace Studio](sidecar://workspace-studio/)` desde el chat de Antigravity 2.0 o selecciona la pestaña correspondiente en el panel auxiliar.
-2. **Seleccionar un archivo:** Utiliza el selector desplegable en la cabecera para abrir cualquier archivo HTML, CSS, JS o PDF de tu proyecto.
-3. **Editar y Guardar:**
-   - Modifica el código en el área de texto.
-   - Presiona **"Guardar cambios"** o utiliza el atajo <kbd>Ctrl</kbd> + <kbd>S</kbd>. El archivo se guarda en disco y el botón confirmará visualmente la acción.
-4. **Alternar a Vista Navegador:**
-   - Haz clic en **`[ 🌐 Vista Navegador ]`** o presiona <kbd>Ctrl</kbd> + <kbd>P</kbd> para alternar entre el código y la renderización en vivo.
+2. **Seleccionar un archivo:** Utiliza el explorador lateral o el selector desplegable en la cabecera para abrir cualquier archivo HTML, CSS, JS, MD o PDF del proyecto.
+3. **Plegado de Código (*Code Folding*):**
+   - Haz clic en los chevrones (`⌵` / `›`) en el gutter del editor para contraer o expandir bloques de código, funciones o secciones Markdown.
+4. **Editar y Formatear Tablas Markdown:**
+   - En un archivo `.md`, pulsa el botón de tabla (`codicon-table`) o el atajo <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> para formatear la tabla bajo el cursor o insertar una nueva tabla de ejemplo.
+   - Navega cómodamente entre celdas con <kbd>Tab</kbd> y <kbd>Shift</kbd> + <kbd>Tab</kbd>. Al presionar <kbd>Tab</kbd> en la última celda se agregará automáticamente una nueva fila alineada.
+5. **Alternar Vistas Previas:**
+   - **HTML**: Pulsa el botón **"Vista Navegador"** (<kbd>Ctrl</kbd> + <kbd>P</kbd>) para ver el resultado renderizado en vivo.
+   - **Markdown**: Pulsa el botón **"Vista Previa Markdown"** para leer el documento formateado con estilos GFM Dark.
+6. **Guardar Cambios:**
+   - Presiona **"Guardar"** o el atajo <kbd>Ctrl</kbd> + <kbd>S</kbd>. El archivo se guarda en disco de forma inmediata.
 5. **Visualizar PDFs:**
    - Selecciona cualquier archivo `.pdf` del selector y el visor se activará automáticamente con controles de página y zoom.
 

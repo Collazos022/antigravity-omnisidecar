@@ -1,5 +1,5 @@
 // ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.1.0
+// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.2.0
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -11,12 +11,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const breadcrumbDisplay = document.getElementById('breadcrumbDisplay');
   const dirtyIndicator = document.getElementById('dirtyIndicator');
   
-  // Nuevos botones de acciones rápidas (estilo openFile de Antigravity)
+  // Acciones rápidas (estilo openFile de Antigravity)
   const btnSearch = document.getElementById('btnSearch');
   const btnCopyContent = document.getElementById('btnCopyContent');
   const btnCopyPath = document.getElementById('btnCopyPath');
   const btnDownload = document.getElementById('btnDownload');
   const btnShowInExplorer = document.getElementById('btnShowInExplorer');
+  const btnFormatTable = document.getElementById('btnFormatTable');
   const actionSubDivider = document.getElementById('actionSubDivider');
 
   // Elementos de búsqueda flotante
@@ -45,15 +46,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const viewEmpty = document.getElementById('viewEmpty');
   const viewCode = document.getElementById('viewCode');
   const viewPreview = document.getElementById('viewPreview');
+  const viewMarkdownPreview = document.getElementById('viewMarkdownPreview');
+  const markdownPreviewBody = document.getElementById('markdownPreviewBody');
+  const btnReloadMdPreview = document.getElementById('btnReloadMdPreview');
   const viewPdf = document.getElementById('viewPdf');
 
-  // Editor de código
-  const codeEditor = document.getElementById('codeEditor');
-  const highlightCode = document.getElementById('highlightCode');
-  const highlightPre = document.getElementById('highlightPre');
-  const lineNumbers = document.getElementById('lineNumbers');
+  // Contenedor del Editor CodeMirror 6
+  const cmEditorMount = document.getElementById('cmEditorMount');
+  let cmView = null;
   
-  // Vista previa
+  // Vista previa HTML
   const previewFrame = document.getElementById('previewFrame');
   const previewUrlLabel = document.getElementById('previewUrlLabel');
   const btnReloadPreview = document.getElementById('btnReloadPreview');
@@ -90,9 +92,26 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentWorkspacePath = '';
   const expandedFolders = new Set();
   let defaultFoldersInitialized = false;
-  let currentViewMode = 'empty'; // 'empty' | 'code' | 'preview' | 'pdf'
+  let currentViewMode = 'empty'; // 'empty' | 'code' | 'preview' | 'markdown' | 'pdf'
   let pendingFileToLoad = null;
   let currentWorkspaceName = 'mysterious-fermi';
+
+  // Inicializar CodeMirror 6
+  function initCodeMirror() {
+    if (!window.CodeMirror6 || cmView) return;
+    cmView = window.CodeMirror6.createEditor({
+      parent: cmEditorMount,
+      doc: '',
+      ext: '.txt',
+      onChange: (newDoc) => {
+        setDirty(newDoc !== originalContent);
+        updateStats();
+      },
+      onSave: () => {
+        saveCurrentFile();
+      }
+    });
+  }
 
   // Estado PDF.js
   let pdfDoc = null;
@@ -378,6 +397,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // ==========================================================
   // SINCRONIZACIÓN DE TEMA
   // ==========================================================
+  // ==========================================================
+  // GESTIÓN DE ESTADÍSTICAS Y TEMA
+  // ==========================================================
   function updateThemeDisplay() {
     const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     themeIndicator.textContent = isDark ? 'Tema: Oscuro (Antigravity)' : 'Tema: Claro (Antigravity)';
@@ -388,41 +410,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   updateThemeDisplay();
 
-  // ==========================================================
-  // GESTIÓN DE NÚMEROS DE LÍNEA Y RESALTADO DE SINTAXIS
-  // ==========================================================
-  function updateLineNumbers() {
-    const lines = (codeEditor.value || '').split('\n').length;
-    let numbersHtml = '';
-    for (let i = 1; i <= lines; i++) {
-      numbersHtml += i + '\n';
-    }
-    lineNumbers.textContent = numbersHtml;
-  }
-
-  function updateHighlight() {
-    const code = codeEditor.value || '';
-    const ext = currentFile ? (currentFile.ext || '').toLowerCase() : '';
-    const langClass = PRISM_LANG_MAP[ext] || 'language-none';
-    
-    highlightCode.className = langClass;
-
-    if (window.Prism && langClass !== 'language-none') {
-      const langKey = langClass.replace('language-', '');
-      const grammar = Prism.languages[langKey];
-      if (grammar) {
-        highlightCode.innerHTML = Prism.highlight(code, grammar, langKey) + '\n';
-      } else {
-        highlightCode.textContent = code + '\n';
-      }
-    } else {
-      highlightCode.textContent = code + '\n';
-    }
-
-    updateLineNumbers();
-    updateStats();
-  }
-
   function updateStats() {
     if (currentViewMode === 'pdf') {
       editorStatsLabel.textContent = `Documento PDF (Pág. ${currentPdfPage}/${pdfDoc ? pdfDoc.numPages : 1})`;
@@ -432,17 +419,11 @@ document.addEventListener('DOMContentLoaded', () => {
       editorStatsLabel.textContent = 'Sin documento activo';
       return;
     }
-    const text = codeEditor.value || '';
-    const lines = text.split('\n').length;
-    const chars = text.length;
+    const text = cmView ? window.CodeMirror6.getEditorDoc(cmView) : (originalContent || '');
+    const lines = text ? text.split('\n').length : 0;
+    const chars = text ? text.length : 0;
     editorStatsLabel.textContent = `Líneas: ${lines} | Caracteres: ${chars}`;
   }
-
-  codeEditor.addEventListener('scroll', () => {
-    highlightPre.scrollTop = codeEditor.scrollTop;
-    highlightPre.scrollLeft = codeEditor.scrollLeft;
-    lineNumbers.scrollTop = codeEditor.scrollTop;
-  });
 
   // ==========================================================
   // CARGA Y EXPLORACIÓN DE ARCHIVOS
@@ -492,10 +473,13 @@ document.addEventListener('DOMContentLoaded', () => {
     currentFile = null;
     originalContent = '';
     setDirty(false);
-    codeEditor.value = '';
-    highlightCode.textContent = '';
-    lineNumbers.textContent = '1';
+    
+    if (cmView && window.CodeMirror6) {
+      window.CodeMirror6.setEditorDoc(cmView, '');
+    }
+
     previewFrame.src = 'about:blank';
+    markdownPreviewBody.innerHTML = '';
     pdfDoc = null;
 
     btnToggleView.style.display = 'none';
@@ -505,6 +489,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btnCopyPath.style.display = 'none';
     btnDownload.style.display = 'none';
     btnShowInExplorer.style.display = 'none';
+    btnFormatTable.style.display = 'none';
     actionSubDivider.style.display = 'none';
     closeSearch();
 
@@ -531,7 +516,9 @@ document.addEventListener('DOMContentLoaded', () => {
   btnCopyContent.addEventListener('click', async () => {
     if (!currentFile) return;
     try {
-      const text = currentFile.ext === '.pdf' ? currentFile.fullPath : (codeEditor.value || originalContent);
+      const text = currentFile.ext === '.pdf' 
+        ? currentFile.fullPath 
+        : (cmView ? window.CodeMirror6.getEditorDoc(cmView) : originalContent);
       await navigator.clipboard.writeText(text);
       showToast('✓ Contenido copiado al portapapeles');
     } catch (_) {
@@ -574,6 +561,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Botón de Formatear / Insertar Tabla Markdown
+  btnFormatTable.addEventListener('click', () => {
+    if (!cmView || !window.MarkdownTableEditor) return;
+    const success = window.MarkdownTableEditor.formatCurrentTableInEditor(cmView);
+    if (success) {
+      showToast('✓ Tabla Markdown formateada');
+    } else {
+      window.MarkdownTableEditor.insertSampleTable(cmView);
+      showToast('✓ Plantilla de tabla Markdown insertada');
+    }
+  });
+
   // Funciones de búsqueda flotante
   let searchMatches = [];
   let currentMatchIndex = -1;
@@ -592,7 +591,7 @@ document.addEventListener('DOMContentLoaded', () => {
     searchMatchesCount.textContent = '0/0';
     searchMatches = [];
     currentMatchIndex = -1;
-    if (codeEditor) codeEditor.focus();
+    if (cmView) cmView.focus();
   }
 
   btnSearch.addEventListener('click', () => {
@@ -614,7 +613,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const content = codeEditor.value || '';
+    const content = cmView ? window.CodeMirror6.getEditorDoc(cmView) : (originalContent || '');
     const lowerContent = content.toLowerCase();
     const lowerQuery = query.toLowerCase();
     searchMatches = [];
@@ -636,11 +635,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function highlightMatch(idx) {
-    if (idx < 0 || idx >= searchMatches.length) return;
+    if (idx < 0 || idx >= searchMatches.length || !cmView) return;
     const pos = searchMatches[idx];
     const len = searchInput.value.length;
-    codeEditor.focus();
-    codeEditor.setSelectionRange(pos, pos + len);
+    cmView.focus();
+    cmView.dispatch({
+      selection: { anchor: pos, head: pos + len },
+      scrollIntoView: true
+    });
   }
 
   function nextMatch() {
@@ -694,6 +696,8 @@ document.addEventListener('DOMContentLoaded', () => {
     renderFileExplorer();
 
     const ext = (fileItem.ext || '').toLowerCase();
+    const isMarkdown = (ext === '.md' || ext === '.markdown');
+    const isHtml = (ext === '.html' || ext === '.htm');
 
     // Mostrar acciones horizontales
     btnCopyContent.style.display = 'flex';
@@ -701,6 +705,9 @@ document.addEventListener('DOMContentLoaded', () => {
     btnDownload.style.display = 'flex';
     btnShowInExplorer.style.display = 'flex';
     actionSubDivider.style.display = 'block';
+
+    // Botón de formateo de tablas visible solo en Markdown
+    btnFormatTable.style.display = isMarkdown ? 'flex' : 'none';
 
     // 1. Caso: Documento PDF
     if (ext === '.pdf') {
@@ -713,9 +720,9 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // 2. Caso: Archivo de texto/código (HTML, CSS, JS, PY, JSON, etc.)
+    // 2. Caso: Archivo de texto/código (HTML, CSS, JS, PY, JSON, MD, etc.)
     btnSave.style.display = 'flex';
-    btnToggleView.style.display = ext === '.html' ? 'flex' : 'none';
+    btnToggleView.style.display = (isHtml || isMarkdown) ? 'flex' : 'none';
     btnSearch.style.display = 'flex';
 
     try {
@@ -724,11 +731,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
 
       originalContent = data.content;
-      codeEditor.value = data.content;
-      updateHighlight();
 
-      if (currentViewMode === 'preview' && ext === '.html') {
+      // Inicializar CodeMirror 6 si no existe
+      if (!cmView) initCodeMirror();
+      if (cmView && window.CodeMirror6) {
+        window.CodeMirror6.setEditorLanguage(cmView, fileItem.ext);
+        window.CodeMirror6.setEditorDoc(cmView, data.content);
+      }
+
+      if (currentViewMode === 'preview' && isHtml) {
         renderLivePreview();
+      } else if (currentViewMode === 'markdown' && isMarkdown) {
+        renderMarkdownPreview();
       } else {
         setMode('code');
       }
@@ -846,7 +860,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ==========================================================
-  // CAMBIO DINÁMICO DE MODO (CÓDIGO <-> VISTA WEB / PDF / EMPTY)
+  // CAMBIO DINÁMICO DE MODO (CÓDIGO <-> VISTA WEB / MARKDOWN / PDF / EMPTY)
   // ==========================================================
   function setMode(mode) {
     currentViewMode = mode;
@@ -854,22 +868,34 @@ document.addEventListener('DOMContentLoaded', () => {
     viewEmpty.classList.remove('active');
     viewCode.classList.remove('active');
     viewPreview.classList.remove('active');
+    viewMarkdownPreview.classList.remove('active');
     viewPdf.classList.remove('active');
     btnToggleView.classList.remove('active-preview');
+
+    const ext = currentFile ? (currentFile.ext || '').toLowerCase() : '';
+    const isMarkdown = (ext === '.md' || ext === '.markdown');
 
     if (mode === 'empty') {
       viewEmpty.classList.add('active');
     } else if (mode === 'code') {
       viewCode.classList.add('active');
-      btnToggleView.setAttribute('data-tooltip', 'Vista previa en navegador');
-      toggleIconSlot.innerHTML = '<i class="codicon codicon-browser"></i>';
-      setTimeout(() => codeEditor.focus(), 50);
+      btnToggleView.setAttribute('data-tooltip', isMarkdown ? 'Vista previa Markdown' : 'Vista previa en navegador');
+      toggleIconSlot.innerHTML = isMarkdown ? '<i class="codicon codicon-eye"></i>' : '<i class="codicon codicon-browser"></i>';
+      setTimeout(() => { if (cmView) cmView.focus(); }, 50);
     } else if (mode === 'preview') {
+      // Vista en vivo navegador HTML
       viewPreview.classList.add('active');
       btnToggleView.classList.add('active-preview');
-      btnToggleView.setAttribute('data-tooltip', 'Ver código');
-      toggleIconSlot.innerHTML = '<i class="codicon codicon-code"></i>';
+      btnToggleView.setAttribute('data-tooltip', 'Ver código fuente');
+      toggleIconSlot.innerHTML = '<i class="codicon codicon-edit"></i>';
       renderLivePreview();
+    } else if (mode === 'markdown') {
+      // Vista previa renderizada Markdown
+      viewMarkdownPreview.classList.add('active');
+      btnToggleView.classList.add('active-preview');
+      btnToggleView.setAttribute('data-tooltip', 'Editar Markdown');
+      toggleIconSlot.innerHTML = '<i class="codicon codicon-edit"></i>';
+      renderMarkdownPreview();
     } else if (mode === 'pdf') {
       viewPdf.classList.add('active');
     }
@@ -878,9 +904,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function toggleView() {
+    if (!currentFile) return;
+    const ext = (currentFile.ext || '').toLowerCase();
+    const isMarkdown = (ext === '.md' || ext === '.markdown');
+
     if (currentViewMode === 'code') {
-      setMode('preview');
-    } else if (currentViewMode === 'preview') {
+      setMode(isMarkdown ? 'markdown' : 'preview');
+    } else {
       setMode('code');
     }
   }
@@ -888,7 +918,7 @@ document.addEventListener('DOMContentLoaded', () => {
   btnToggleView.addEventListener('click', toggleView);
 
   function renderLivePreview() {
-    if (!currentFile || currentFile.ext !== '.html') return;
+    if (!currentFile || (currentFile.ext !== '.html' && currentFile.ext !== '.htm')) return;
     previewUrlLabel.textContent = `🌐 Vista en vivo: ${currentFile.relPath}`;
     previewFrame.src = `/live-view?path=${encodeURIComponent(currentFile.fullPath)}`;
   }
@@ -897,6 +927,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (previewFrame.src) {
       previewFrame.src = previewFrame.src;
     }
+  });
+
+  function renderMarkdownPreview() {
+    if (!currentFile || !window.marked) return;
+    const text = cmView ? window.CodeMirror6.getEditorDoc(cmView) : (originalContent || '');
+    markdownPreviewBody.innerHTML = marked.parse(text);
+  }
+
+  btnReloadMdPreview.addEventListener('click', () => {
+    renderMarkdownPreview();
   });
 
   // ==========================================================
@@ -920,7 +960,7 @@ document.addEventListener('DOMContentLoaded', () => {
   async function saveCurrentFile() {
     if (!currentFile || currentFile.ext === '.pdf') return;
 
-    const contentToSave = codeEditor.value;
+    const contentToSave = cmView ? window.CodeMirror6.getEditorDoc(cmView) : originalContent;
     saveStatusIndicator.textContent = 'Guardando...';
 
     try {
@@ -945,6 +985,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
       btnSave.style.transform = 'scale(0.85)';
       setTimeout(() => { btnSave.style.transform = ''; }, 150);
+
+      // Si está en vista previa de Markdown, actualizar renderizado
+      if (currentViewMode === 'markdown') {
+        renderMarkdownPreview();
+      }
+
       return true;
     } catch (err) {
       console.error('[Workspace Studio] Error al guardar archivo:', err);
@@ -993,81 +1039,7 @@ document.addEventListener('DOMContentLoaded', () => {
     closeDocument();
   });
 
-  // ==========================================================
-  // DETECCIÓN DE CAMBIOS Y ATAJOS ESTILO VS CODE
-  // ==========================================================
-  codeEditor.addEventListener('input', () => {
-    updateHighlight();
-    const hasChanged = codeEditor.value !== originalContent;
-    setDirty(hasChanged);
-  });
-
-  codeEditor.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
-      e.preventDefault();
-      saveCurrentFile();
-      return;
-    }
-
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const start = codeEditor.selectionStart;
-      const end = codeEditor.selectionEnd;
-      const value = codeEditor.value;
-      const indentSize = (currentFile && currentFile.ext === '.py') ? 4 : 2;
-      const indentStr = ' '.repeat(indentSize);
-
-      if (!e.shiftKey) {
-        if (start === end) {
-          codeEditor.value = value.substring(0, start) + indentStr + value.substring(end);
-          codeEditor.selectionStart = codeEditor.selectionEnd = start + indentSize;
-        } else {
-          const startLineIndex = value.lastIndexOf('\n', start - 1) + 1;
-          const endLineIndex = value.indexOf('\n', end);
-          const endPos = endLineIndex === -1 ? value.length : endLineIndex;
-          const selectedText = value.substring(startLineIndex, endPos);
-          const indentedText = selectedText.split('\n').map(line => indentStr + line).join('\n');
-          codeEditor.value = value.substring(0, startLineIndex) + indentedText + value.substring(endPos);
-          codeEditor.selectionStart = start + indentSize;
-          codeEditor.selectionEnd = end + (indentedText.length - selectedText.length);
-        }
-      } else {
-        const startLineIndex = value.lastIndexOf('\n', start - 1) + 1;
-        const endLineIndex = value.indexOf('\n', end);
-        const endPos = endLineIndex === -1 ? value.length : endLineIndex;
-        const selectedText = value.substring(startLineIndex, endPos);
-        const unindentedText = selectedText.split('\n').map(line => {
-          if (line.startsWith(indentStr)) return line.substring(indentSize);
-          if (line.startsWith(' ')) return line.replace(/^ +/, '');
-          return line;
-        }).join('\n');
-        codeEditor.value = value.substring(0, startLineIndex) + unindentedText + value.substring(endPos);
-        codeEditor.selectionStart = Math.max(startLineIndex, start - indentSize);
-        codeEditor.selectionEnd = Math.max(startLineIndex, end - (selectedText.length - unindentedText.length));
-      }
-
-      updateHighlight();
-      setDirty(codeEditor.value !== originalContent);
-      return;
-    }
-
-    if (e.key === 'Enter') {
-      const start = codeEditor.selectionStart;
-      const value = codeEditor.value;
-      const lastLineStart = value.lastIndexOf('\n', start - 1) + 1;
-      const lastLine = value.substring(lastLineStart, start);
-      const matchIndent = lastLine.match(/^[ \t]+/);
-      if (matchIndent) {
-        e.preventDefault();
-        const indent = matchIndent[0];
-        codeEditor.value = value.substring(0, start) + '\n' + indent + value.substring(start);
-        codeEditor.selectionStart = codeEditor.selectionEnd = start + 1 + indent.length;
-        updateHighlight();
-        setDirty(codeEditor.value !== originalContent);
-      }
-    }
-  });
-
+  // Atajos globales de teclado
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();
@@ -1075,6 +1047,13 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
       e.preventDefault();
       openSearch();
+    } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 't' || e.key === 'T')) {
+      // Atajo Ctrl+Shift+T para formatear tabla Markdown
+      if (currentFile && (currentFile.ext === '.md' || currentFile.ext === '.markdown') && cmView && window.MarkdownTableEditor) {
+        e.preventDefault();
+        const ok = window.MarkdownTableEditor.formatCurrentTableInEditor(cmView);
+        if (ok) showToast('✓ Tabla Markdown formateada');
+      }
     } else if (e.key === 'Escape') {
       if (editorSearchBox && editorSearchBox.style.display !== 'none') {
         closeSearch();
@@ -1084,20 +1063,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   btnRefreshFiles.addEventListener('click', loadFiles);
 
-  // ==========================================================
-  // DESCARTAR CAMBIOS AL OCULTAR O CERRAR EL PANEL
-  // ==========================================================
+  // Descartar cambios al ocultar o cerrar el panel
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && isDirty && currentFile) {
-      codeEditor.value = originalContent;
+    if (document.hidden && isDirty && currentFile && cmView) {
+      window.CodeMirror6.setEditorDoc(cmView, originalContent);
       setDirty(false);
-      updateHighlight();
     }
   });
 
   window.addEventListener('beforeunload', () => {
-    if (isDirty && currentFile) {
-      codeEditor.value = originalContent;
+    if (isDirty && currentFile && cmView) {
+      window.CodeMirror6.setEditorDoc(cmView, originalContent);
       setDirty(false);
     }
   });
