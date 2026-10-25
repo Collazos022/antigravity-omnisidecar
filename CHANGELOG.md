@@ -2,6 +2,23 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.1.0] - 2026-10-25
+
+### ✨ Novedades
+- **Explorador de Carpetas y Subcarpetas Jerárquico (Toggle Sidebar)**:
+  - Navegación multinivel recursiva idéntica a la vista lateral de `openFile` de Antigravity 2.0.
+  - Soporte de apertura y plegado (*fold / unfold*) interactivo de carpetas (`codicon-folder` / `codicon-folder-opened`).
+  - Detección completa de carpetas del proyecto (incluyendo `.agents`, `teamwork`, `sentinel`, etc.) y archivos complementarios (`.p12`, `.png`, etc.).
+  - Persistencia del estado de carpetas expandidas durante la sesión.
+- **Acciones Horizontales Individuales en Barra de Tareas (Estilo openFile)**:
+  - **Copiar Contenido (`Copy Content`)**: Botón dedicado y feedback visual para copiar el texto completo al portapapeles.
+  - **Copiar Ruta (`Copy Path`)**: Botón para copiar la ruta absoluta del archivo en el sistema.
+  - **Descargar Archivo (`Download File`)**: Descarga directa del documento activo desde el navegador.
+  - **Buscar en Documento (`Search`)**: Barra de búsqueda interactiva con atajo universal <kbd>Ctrl</kbd> + <kbd>F</kbd>, navegación de coincidencias anterior/siguiente (<kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd>) y contador de ocurrencias.
+  - **Mostrar en el Explorador (`Show in File Explorer`)**: Integración nativa con `explorer.exe /select` para abrir y resaltar el archivo directamente en el Explorador de archivos de Windows.
+- **Cabecera Limpia y Compacta**:
+  - Eliminación de la cadena de rutas redundantes en la barra superior; ahora muestra únicamente el icono Seti y el nombre del archivo activo, preservando la ruta completa en el tooltip informativo al pasar el cursor.
+
 ## [v1.0.0] - 2026-10-24
 
 ### ✨ Novedades

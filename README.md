@@ -1,10 +1,10 @@
-# 💻 Workspace Studio v1.0.0
+# 💻 Workspace Studio v1.1.0
 
-[![Version](https://img.shields.io/badge/version-v1.0.0-blue.svg)](https://semver.org)
+[![Version](https://img.shields.io/badge/version-v1.1.0-blue.svg)](https://semver.org)
 [![Platform](https://img.shields.io/badge/platform-Antigravity%202.0-orange.svg)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> Suite de desarrollo y visualización para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Permite editar código manualmente con guardado a disco, alternar entre código HTML y vista en navegador, y consultar documentos PDF directamente dentro de la aplicación.
+> Suite de desarrollo y visualización para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Permite editar código manualmente con guardado a disco, alternar entre código HTML y vista en navegador, consultar documentos PDF directamente dentro de la aplicación, explorar carpetas y subcarpetas jerárquicas y ejecutar acciones rápidas de archivo.
 
 ---
 
@@ -12,11 +12,13 @@
 
 | Característica | Descripción |
 | :--- | :--- |
-| **✏️ Edición Manual de Código** | Editor integrado para archivos `.html`, `.css`, `.js`, etc., con números de línea e indicador de cambios sin guardar. |
+| **📁 Explorador Jerárquico de Carpetas** | Navegación multinivel con plegado y desplegado de directorios (*fold/unfold*), idéntico al toggle sidebar de `openFile`. |
+| **⚡ Acciones Rápidas Horizontales** | Iconos individuales para Copiar contenido, Copiar ruta, Descargar archivo, Búsqueda (<kbd>Ctrl</kbd>+<kbd>F</kbd>) y Abrir en Explorador de Windows. |
+| **✏️ Edición Manual de Código** | Editor integrado para archivos `.html`, `.css`, `.js`, `.py`, etc., con números de línea e indicador de cambios sin guardar. |
 | **💾 Guardado Directo en Disco** | Botón interactivo de guardado y atajo <kbd>Ctrl</kbd> + <kbd>S</kbd> que actualiza el archivo en el sistema de archivos real. |
-| **🌐 Vista Previa en Navegador** | Pestaña conmutada para ver el HTML renderizado exactamente como en Google Chrome con recarga automática al guardar. |
-| **📄 Visor Integrado de PDFs** | Abre y lee documentos `.pdf` locales sin necesidad de aplicaciones externas ni visores de terceros. |
-| **🌓 Tema Dinámico Automático** | Adopta de forma transparente e instantánea el tema activo de Antigravity 2.0 (Oscuro `#191919` / Claro `#FFFFFF`). |
+| **🌐 Vista Previa en Navegador** | Pestaña conmutada para ver el HTML renderizado con recarga automática al guardar (*Hot Reload*). |
+| **📄 Visor Integrado de PDFs** | Abre y lee documentos `.pdf` locales mediante PDF.js con navegación de páginas y controles de zoom. |
+| **🎨 Diseño Idéntico a openFile** | Paleta negra mate `#121212`, fuentes oficiales Codicons (`@vscode/codicons`) y Seti UI (`vs-seti-icon-theme`). |
 
 ---
 

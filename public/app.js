@@ -1,5 +1,5 @@
 // ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.0.0
+// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.1.0
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -10,6 +10,25 @@ document.addEventListener('DOMContentLoaded', () => {
   const breadcrumbContent = document.getElementById('breadcrumbContent');
   const breadcrumbDisplay = document.getElementById('breadcrumbDisplay');
   const dirtyIndicator = document.getElementById('dirtyIndicator');
+  
+  // Nuevos botones de acciones rápidas (estilo openFile de Antigravity)
+  const btnSearch = document.getElementById('btnSearch');
+  const btnCopyContent = document.getElementById('btnCopyContent');
+  const btnCopyPath = document.getElementById('btnCopyPath');
+  const btnDownload = document.getElementById('btnDownload');
+  const btnShowInExplorer = document.getElementById('btnShowInExplorer');
+  const actionSubDivider = document.getElementById('actionSubDivider');
+
+  // Elementos de búsqueda flotante
+  const editorSearchBox = document.getElementById('editorSearchBox');
+  const searchInput = document.getElementById('searchInput');
+  const searchMatchesCount = document.getElementById('searchMatchesCount');
+  const btnSearchPrev = document.getElementById('btnSearchPrev');
+  const btnSearchNext = document.getElementById('btnSearchNext');
+  const btnCloseSearch = document.getElementById('btnCloseSearch');
+
+  // Notificación Toast
+  const studioToast = document.getElementById('studioToast');
   
   const btnToggleView = document.getElementById('btnToggleView');
   const toggleIconSlot = document.getElementById('toggleIconSlot');
@@ -67,9 +86,13 @@ document.addEventListener('DOMContentLoaded', () => {
   let originalContent = '';
   let isDirty = false;
   let allFiles = [];
+  let workspaceTree = [];
+  let currentWorkspacePath = '';
+  const expandedFolders = new Set();
+  let defaultFoldersInitialized = false;
   let currentViewMode = 'empty'; // 'empty' | 'code' | 'preview' | 'pdf'
   let pendingFileToLoad = null;
-  let currentWorkspaceName = 'Workspace';
+  let currentWorkspaceName = 'mysterious-fermi';
 
   // Estado PDF.js
   let pdfDoc = null;
@@ -101,6 +124,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (fn === 'package.json' || fn === 'tsconfig.json') {
       return '<span class="seti-icon" style="color: #cbcb41;">\uE055</span>'; // _json
+    }
+    if (fn === '.gitignore' || fn === '.git') {
+      return '<span class="seti-icon" style="color: #e37933;">\uE034</span>'; // _git
     }
 
     // 2. Coincidencias por extensión (vs-seti-icon-theme oficial)
@@ -165,7 +191,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ==========================================================
-  // RENDERIZADO DE RUTA ESTILO OPENFILE (c: › Users › ... › </> file.ext)
+  // RENDERIZADO DEL NOMBRE DEL ARCHIVO EN CABECERA (SOLO NOMBRE E ICONO)
   // ==========================================================
   function updateBreadcrumbRoute(fileItem) {
     if (!fileItem) {
@@ -178,63 +204,156 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const fullPath = fileItem.fullPath || '';
-    const normalized = fullPath.replace(/\//g, '\\');
-    const parts = normalized.split('\\').filter(Boolean);
-
-    if (parts.length === 0) {
-      breadcrumbContent.innerHTML = `<span class="path-filename">${fileItem.name}</span>`;
-      return;
-    }
-
-    const fileName = parts[parts.length - 1];
-    const dirSegments = parts.slice(0, parts.length - 1);
-
-    let html = '';
-    dirSegments.forEach(seg => {
-      html += `<span class="breadcrumb-segment">${seg}</span><span class="breadcrumb-sep">›</span>`;
-    });
-
     const iconHtml = getSetiIconHtml(fileItem.name, fileItem.ext);
-    html += `
+    
+    // Solo el icono de Seti y el nombre del archivo activo
+    breadcrumbContent.innerHTML = `
       <span class="file-icon-slot">${iconHtml}</span>
-      <span class="path-filename">${fileName}</span>
+      <span class="path-filename">${fileItem.name}</span>
     `;
 
-    breadcrumbContent.innerHTML = html;
     breadcrumbDisplay.setAttribute('data-tooltip', fullPath);
     btnCloseFile.style.display = 'flex';
     fileHeaderDivider.style.display = 'block';
   }
 
   // ==========================================================
-  // RENDERIZADO DEL PANEL LATERAL DE ARCHIVOS (WORKSPACE EXPLORER)
+  // ÁRBOL JERÁRQUICO DE CARPETAS Y ARCHIVOS (TOGGLE SIDEBAR)
   // ==========================================================
-  function renderFileExplorer() {
-    explorerFileList.innerHTML = '';
-    if (allFiles.length === 0) {
-      explorerFileList.innerHTML = '<div style="padding: 10px; font-size: 11px; color: var(--text-muted);">No hay archivos en el proyecto</div>';
-      return;
+  function renderTreeNode(node, container, level = 0) {
+    const isFolder = node.type === 'folder';
+    const nodeEl = document.createElement('div');
+    nodeEl.className = 'tree-node';
+
+    const rowEl = document.createElement('div');
+    rowEl.className = 'tree-row' + (isFolder ? ' tree-folder' : ' tree-file');
+    rowEl.style.paddingLeft = `${6 + level * 14}px`;
+
+    if (!isFolder && currentFile && currentFile.fullPath === node.fullPath) {
+      rowEl.classList.add('active');
     }
 
-    allFiles.forEach(file => {
-      const item = document.createElement('div');
-      item.className = 'explorer-item';
-      if (currentFile && currentFile.fullPath === file.fullPath) {
-        item.classList.add('active');
+    if (isFolder) {
+      const isExpanded = expandedFolders.has(node.fullPath);
+      const twistie = document.createElement('span');
+      twistie.className = 'tree-twistie' + (isExpanded ? '' : ' collapsed');
+      twistie.innerHTML = '<i class="codicon codicon-chevron-down"></i>';
+
+      const folderIcon = document.createElement('span');
+      folderIcon.className = 'tree-icon tree-icon-folder';
+      folderIcon.innerHTML = `<i class="codicon ${isExpanded ? 'codicon-folder-opened' : 'codicon-folder'}"></i>`;
+
+      const label = document.createElement('span');
+      label.className = 'tree-label';
+      label.textContent = node.name;
+      label.title = node.fullPath;
+
+      rowEl.appendChild(twistie);
+      rowEl.appendChild(folderIcon);
+      rowEl.appendChild(label);
+
+      const childrenContainer = document.createElement('div');
+      childrenContainer.className = 'tree-children' + (isExpanded ? '' : ' collapsed');
+
+      if (Array.isArray(node.children) && node.children.length > 0) {
+        node.children.forEach(child => {
+          renderTreeNode(child, childrenContainer, level + 1);
+        });
       }
 
-      const iconHtml = getSetiIconHtml(file.name, file.ext);
-      item.innerHTML = `
-        <span class="explorer-item-icon">${iconHtml}</span>
-        <span class="explorer-item-name" title="${file.fullPath}">${file.name}</span>
-      `;
-
-      item.addEventListener('click', () => {
-        requestLoadFile(file);
+      rowEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (expandedFolders.has(node.fullPath)) {
+          expandedFolders.delete(node.fullPath);
+        } else {
+          expandedFolders.add(node.fullPath);
+        }
+        renderFileExplorer();
       });
 
-      explorerFileList.appendChild(item);
+      nodeEl.appendChild(rowEl);
+      nodeEl.appendChild(childrenContainer);
+    } else {
+      const twistieSpacer = document.createElement('span');
+      twistieSpacer.className = 'tree-twistie empty';
+
+      const fileIcon = document.createElement('span');
+      fileIcon.className = 'tree-icon';
+      fileIcon.innerHTML = getSetiIconHtml(node.name, node.ext);
+
+      const label = document.createElement('span');
+      label.className = 'tree-label';
+      label.textContent = node.name;
+      label.title = node.fullPath;
+
+      rowEl.appendChild(twistieSpacer);
+      rowEl.appendChild(fileIcon);
+      rowEl.appendChild(label);
+
+      rowEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        requestLoadFile(node);
+      });
+
+      nodeEl.appendChild(rowEl);
+    }
+
+    container.appendChild(nodeEl);
+  }
+
+  function renderFileExplorer() {
+    explorerFileList.innerHTML = '';
+
+    const rootFullPath = currentWorkspacePath || 'root';
+    const isRootExpanded = expandedFolders.has(rootFullPath);
+
+    const rootNode = document.createElement('div');
+    rootNode.className = 'tree-node';
+
+    const rootRow = document.createElement('div');
+    rootRow.className = 'tree-row tree-folder';
+    rootRow.style.paddingLeft = '6px';
+
+    const rootTwistie = document.createElement('span');
+    rootTwistie.className = 'tree-twistie' + (isRootExpanded ? '' : ' collapsed');
+    rootTwistie.innerHTML = '<i class="codicon codicon-chevron-down"></i>';
+
+    const rootFolderIcon = document.createElement('span');
+    rootFolderIcon.className = 'tree-icon tree-icon-folder';
+    rootFolderIcon.innerHTML = `<i class="codicon ${isRootExpanded ? 'codicon-folder-opened' : 'codicon-folder'}"></i>`;
+
+    const rootLabel = document.createElement('span');
+    rootLabel.className = 'tree-label';
+    rootLabel.textContent = currentWorkspaceName;
+    rootLabel.title = currentWorkspacePath;
+
+    rootRow.appendChild(rootTwistie);
+    rootRow.appendChild(rootFolderIcon);
+    rootRow.appendChild(rootLabel);
+
+    const rootChildren = document.createElement('div');
+    rootChildren.className = 'tree-children' + (isRootExpanded ? '' : ' collapsed');
+
+    if (workspaceTree.length === 0) {
+      rootChildren.innerHTML = '<div style="padding: 6px 18px; font-size: 11px; color: var(--text-muted);">Sin archivos</div>';
+    } else {
+      workspaceTree.forEach(node => {
+        renderTreeNode(node, rootChildren, 1);
+      });
+    }
+
+    rootRow.addEventListener('click', () => {
+      if (expandedFolders.has(rootFullPath)) {
+        expandedFolders.delete(rootFullPath);
+      } else {
+        expandedFolders.add(rootFullPath);
+      }
+      renderFileExplorer();
     });
+
+    rootNode.appendChild(rootRow);
+    rootNode.appendChild(rootChildren);
+    explorerFileList.appendChild(rootNode);
   }
 
   // Alternar visibilidad del panel lateral de archivos
@@ -333,23 +452,29 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await fetch('/api/files');
       const data = await res.json();
       allFiles = data.files || [];
+      workspaceTree = data.tree || [];
 
       if (data.workspace) {
-        const parts = data.workspace.replace(/\//g, '\\').split('\\').filter(Boolean);
-        if (parts.length > 0) {
-          currentWorkspaceName = parts[parts.length - 1];
-          explorerTitle.textContent = `${currentWorkspaceName} ▾`;
-        }
+        currentWorkspacePath = data.workspace;
+        currentWorkspaceName = data.rootName || 'mysterious-fermi';
+        explorerTitle.textContent = 'Workspace ▾';
       }
 
-      // Ordenar: HTML primero, luego PDF, CSS, JS, Python, etc.
-      allFiles.sort((a, b) => {
-        const order = { '.html': 1, '.pdf': 2, '.css': 3, '.js': 4, '.py': 5 };
-        const orderA = order[a.ext] || 99;
-        const orderB = order[b.ext] || 99;
-        if (orderA !== orderB) return orderA - orderB;
-        return a.relPath.localeCompare(b.relPath);
-      });
+      // Por defecto, expandir la raíz y las carpetas de primer y segundo nivel
+      if (!defaultFoldersInitialized) {
+        expandedFolders.add(currentWorkspacePath);
+        workspaceTree.forEach(item => {
+          if (item.type === 'folder') {
+            expandedFolders.add(item.fullPath);
+            if (Array.isArray(item.children)) {
+              item.children.forEach(sub => {
+                if (sub.type === 'folder') expandedFolders.add(sub.fullPath);
+              });
+            }
+          }
+        });
+        defaultFoldersInitialized = true;
+      }
 
       renderFileExplorer();
 
@@ -375,12 +500,176 @@ document.addEventListener('DOMContentLoaded', () => {
 
     btnToggleView.style.display = 'none';
     btnSave.style.display = 'none';
+    btnSearch.style.display = 'none';
+    btnCopyContent.style.display = 'none';
+    btnCopyPath.style.display = 'none';
+    btnDownload.style.display = 'none';
+    btnShowInExplorer.style.display = 'none';
+    actionSubDivider.style.display = 'none';
+    closeSearch();
 
     updateBreadcrumbRoute(null);
     renderFileExplorer();
     setMode('empty');
     updateStats();
   }
+
+  // Notificación Toast flotante
+  let toastTimeout = null;
+  function showToast(message, duration = 2200) {
+    if (!studioToast) return;
+    if (toastTimeout) clearTimeout(toastTimeout);
+    studioToast.textContent = message;
+    studioToast.style.display = 'block';
+    toastTimeout = setTimeout(() => {
+      studioToast.style.display = 'none';
+      toastTimeout = null;
+    }, duration);
+  }
+
+  // Funciones de acción rápida de cabecera
+  btnCopyContent.addEventListener('click', async () => {
+    if (!currentFile) return;
+    try {
+      const text = currentFile.ext === '.pdf' ? currentFile.fullPath : (codeEditor.value || originalContent);
+      await navigator.clipboard.writeText(text);
+      showToast('✓ Contenido copiado al portapapeles');
+    } catch (_) {
+      showToast('No se pudo acceder al portapapeles');
+    }
+  });
+
+  btnCopyPath.addEventListener('click', async () => {
+    if (!currentFile) return;
+    try {
+      await navigator.clipboard.writeText(currentFile.fullPath);
+      showToast('✓ Ruta copiada al portapapeles');
+    } catch (_) {
+      showToast('No se pudo acceder al portapapeles');
+    }
+  });
+
+  btnDownload.addEventListener('click', () => {
+    if (!currentFile) return;
+    const a = document.createElement('a');
+    a.href = `/api/file?path=${encodeURIComponent(currentFile.fullPath)}&raw=1`;
+    a.download = currentFile.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast(`✓ Descargando ${currentFile.name}...`);
+  });
+
+  btnShowInExplorer.addEventListener('click', async () => {
+    if (!currentFile) return;
+    try {
+      const res = await fetch(`/api/reveal?path=${encodeURIComponent(currentFile.fullPath)}`);
+      if (res.ok) {
+        showToast('✓ Abierto en el Explorador de archivos');
+      } else {
+        showToast('Ubicación: ' + currentFile.fullPath);
+      }
+    } catch (_) {
+      showToast('Ubicación: ' + currentFile.fullPath);
+    }
+  });
+
+  // Funciones de búsqueda flotante
+  let searchMatches = [];
+  let currentMatchIndex = -1;
+
+  function openSearch() {
+    if (!currentFile || currentFile.ext === '.pdf') return;
+    editorSearchBox.style.display = 'flex';
+    searchInput.focus();
+    searchInput.select();
+    executeSearch();
+  }
+
+  function closeSearch() {
+    editorSearchBox.style.display = 'none';
+    searchInput.value = '';
+    searchMatchesCount.textContent = '0/0';
+    searchMatches = [];
+    currentMatchIndex = -1;
+    if (codeEditor) codeEditor.focus();
+  }
+
+  btnSearch.addEventListener('click', () => {
+    if (editorSearchBox.style.display === 'none') {
+      openSearch();
+    } else {
+      closeSearch();
+    }
+  });
+
+  btnCloseSearch.addEventListener('click', closeSearch);
+
+  function executeSearch() {
+    const query = searchInput.value;
+    if (!query) {
+      searchMatchesCount.textContent = '0/0';
+      searchMatches = [];
+      currentMatchIndex = -1;
+      return;
+    }
+
+    const content = codeEditor.value || '';
+    const lowerContent = content.toLowerCase();
+    const lowerQuery = query.toLowerCase();
+    searchMatches = [];
+
+    let pos = 0;
+    while ((pos = lowerContent.indexOf(lowerQuery, pos)) !== -1) {
+      searchMatches.push(pos);
+      pos += query.length;
+    }
+
+    if (searchMatches.length > 0) {
+      currentMatchIndex = 0;
+      searchMatchesCount.textContent = `1/${searchMatches.length}`;
+      highlightMatch(currentMatchIndex);
+    } else {
+      currentMatchIndex = -1;
+      searchMatchesCount.textContent = '0/0';
+    }
+  }
+
+  function highlightMatch(idx) {
+    if (idx < 0 || idx >= searchMatches.length) return;
+    const pos = searchMatches[idx];
+    const len = searchInput.value.length;
+    codeEditor.focus();
+    codeEditor.setSelectionRange(pos, pos + len);
+  }
+
+  function nextMatch() {
+    if (searchMatches.length === 0) return;
+    currentMatchIndex = (currentMatchIndex + 1) % searchMatches.length;
+    searchMatchesCount.textContent = `${currentMatchIndex + 1}/${searchMatches.length}`;
+    highlightMatch(currentMatchIndex);
+  }
+
+  function prevMatch() {
+    if (searchMatches.length === 0) return;
+    currentMatchIndex = (currentMatchIndex - 1 + searchMatches.length) % searchMatches.length;
+    searchMatchesCount.textContent = `${currentMatchIndex + 1}/${searchMatches.length}`;
+    highlightMatch(currentMatchIndex);
+  }
+
+  searchInput.addEventListener('input', executeSearch);
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (e.shiftKey) prevMatch();
+      else nextMatch();
+    } else if (e.key === 'Escape') {
+      closeSearch();
+    }
+  });
+
+  btnSearchNext.addEventListener('click', nextMatch);
+  btnSearchPrev.addEventListener('click', prevMatch);
 
   // Solicitar cargar un archivo verificando cambios pendientes
   function requestLoadFile(fileItem) {
@@ -406,10 +695,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const ext = (fileItem.ext || '').toLowerCase();
 
+    // Mostrar acciones horizontales
+    btnCopyContent.style.display = 'flex';
+    btnCopyPath.style.display = 'flex';
+    btnDownload.style.display = 'flex';
+    btnShowInExplorer.style.display = 'flex';
+    actionSubDivider.style.display = 'block';
+
     // 1. Caso: Documento PDF
     if (ext === '.pdf') {
       btnSave.style.display = 'none';
       btnToggleView.style.display = 'none';
+      btnSearch.style.display = 'none';
+      closeSearch();
       setMode('pdf');
       loadPdfDocument(fileItem.fullPath);
       return;
@@ -418,6 +716,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 2. Caso: Archivo de texto/código (HTML, CSS, JS, PY, JSON, etc.)
     btnSave.style.display = 'flex';
     btnToggleView.style.display = ext === '.html' ? 'flex' : 'none';
+    btnSearch.style.display = 'flex';
 
     try {
       const res = await fetch(`/api/file?path=${encodeURIComponent(fileItem.fullPath)}`);
@@ -773,6 +1072,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();
       saveCurrentFile();
+    } else if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
+      e.preventDefault();
+      openSearch();
+    } else if (e.key === 'Escape') {
+      if (editorSearchBox && editorSearchBox.style.display !== 'none') {
+        closeSearch();
+      }
     }
   });
 
