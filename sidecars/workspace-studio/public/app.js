@@ -1,5 +1,5 @@
 // ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.5
+// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.6
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -1551,7 +1551,7 @@ document.addEventListener('DOMContentLoaded', () => {
   btnToggleView.addEventListener('click', toggleView);
 
   // ==========================================================
-  // SUITE DE CONTROL DEL VISOR DE IMÁGENES (ZOOM Y PANEO / ARRASTRE CON EL MOUSE)
+  // SUITE DE CONTROL DEL VISOR DE IMÁGENES (ZOOM Y PANEO / ARRASTRE)
   // ==========================================================
   let imageZoomScale = 1.0;
   let isImageFitMode = true;
@@ -1569,11 +1569,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnImageZoomReset) btnImageZoomReset.classList.toggle('active', !isImageFitMode && Math.abs(imageZoomScale - 1.0) < 0.01);
 
     if (imageCanvasViewport) {
-      if (isImageFitMode) {
-        imageCanvasViewport.classList.remove('pannable', 'panning');
-      } else {
-        imageCanvasViewport.classList.add('pannable');
-      }
+      imageCanvasViewport.classList.toggle('pannable', !isImageFitMode);
     }
   }
 
@@ -1586,34 +1582,31 @@ document.addEventListener('DOMContentLoaded', () => {
       imageCheckerBackdrop.classList.remove('no-transition');
     }
 
-    if (isImageFitMode) {
-      panX = 0;
-      panY = 0;
-      viewerImage.style.maxWidth = '100%';
-      viewerImage.style.maxHeight = '100%';
-      viewerImage.style.width = 'auto';
-      viewerImage.style.height = 'auto';
-      imageCheckerBackdrop.style.transform = 'translate(0px, 0px)';
-    } else {
-      viewerImage.style.maxWidth = 'none';
-      viewerImage.style.maxHeight = 'none';
-      if (viewerImage.naturalWidth) {
-        viewerImage.style.width = `${Math.round(viewerImage.naturalWidth * imageZoomScale)}px`;
-        viewerImage.style.height = `${Math.round(viewerImage.naturalHeight * imageZoomScale)}px`;
-      }
-      imageCheckerBackdrop.style.transform = `translate(${panX}px, ${panY}px)`;
-    }
+    // Nitidez: Si el zoom es >= 2x, activar pixelated para sprites nítidos sin borrosidad
+    viewerImage.style.imageRendering = (imageZoomScale >= 2.0) ? 'pixelated' : 'auto';
+
+    // Aplicar transformación pura de GPU al backdrop
+    imageCheckerBackdrop.style.transform = `translate(${Math.round(panX)}px, ${Math.round(panY)}px) scale(${imageZoomScale})`;
     updateImageZoomDisplay();
+  }
+
+  function getFitScale() {
+    if (!viewerImage || !viewerImage.naturalWidth || !imageCanvasViewport) return 1.0;
+    const padding = 32;
+    const availW = Math.max(50, imageCanvasViewport.clientWidth - padding);
+    const availH = Math.max(50, imageCanvasViewport.clientHeight - padding);
+    const scaleW = availW / viewerImage.naturalWidth;
+    const scaleH = availH / viewerImage.naturalHeight;
+    const fitScale = Math.min(scaleW, scaleH);
+    // Si la imagen cabe completa en la ventana a escala 100%, mostrar al 100%
+    return Math.min(1.0, fitScale);
   }
 
   function zoomImage(factor, cursorRelX = null, cursorRelY = null) {
     if (!viewerImage || !viewerImage.naturalWidth) return;
 
-    const oldScale = isImageFitMode 
-      ? (viewerImage.getBoundingClientRect().width / viewerImage.naturalWidth)
-      : imageZoomScale;
-
-    let newScale = Math.max(0.05, Math.min(20.0, oldScale * factor));
+    const oldScale = imageZoomScale;
+    let newScale = Math.max(0.05, Math.min(30.0, oldScale * factor));
 
     if (isImageFitMode) {
       panX = 0;
@@ -1634,7 +1627,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function fitImage() {
     isImageFitMode = true;
-    imageZoomScale = 1.0;
+    imageZoomScale = getFitScale();
     panX = 0;
     panY = 0;
     applyImageTransform();
@@ -1649,7 +1642,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function loadImageDocument(fileItem) {
-    if (!viewerImage) return;
+    if (!viewerImage || !imageCheckerBackdrop) return;
     const rawUrl = `/api/file?path=${encodeURIComponent(fileItem.fullPath)}&raw=1`;
     viewerImage.src = '';
     imageDimBadge.textContent = 'Cargando...';
@@ -1660,6 +1653,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const h = viewerImage.naturalHeight;
       imageDimBadge.textContent = `${w} × ${h} px`;
       imageSizeBadge.textContent = formatFileSize(fileItem.size);
+
+      // Fijar dimensiones base intrínsecas en el backdrop sin recortar
+      imageCheckerBackdrop.style.width = `${w}px`;
+      imageCheckerBackdrop.style.height = `${h}px`;
+      viewerImage.style.width = '100%';
+      viewerImage.style.height = '100%';
+      viewerImage.style.maxWidth = 'none';
+      viewerImage.style.maxHeight = 'none';
+
       fitImage();
       updateStats();
     };
@@ -1681,8 +1683,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (imageCanvasViewport) {
     imageCanvasViewport.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return; // Solo clic izquierdo
-      if (isImageFitMode) return; // Si la imagen cabe ajustada, no necesita arrastrar
-
       isPanningImage = true;
       panStartX = e.clientX - panX;
       panStartY = e.clientY - panY;

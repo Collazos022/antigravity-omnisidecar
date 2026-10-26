@@ -2,6 +2,15 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.3.6] - 2026-10-25
+
+### 🐛 Corrección de Recorte Rectangular en Zoom de Imágenes
+- **Erradicación del Recorte por Flexbox y Overflow**:
+  - Eliminado `overflow: hidden` del contenedor inmediato de la imagen (`#imageCheckerBackdrop`).
+  - Adopción del modelo de transformación por GPU `translate(panX, panY) scale(imageZoomScale)` sobre el contenedor absoluto, permitiendo que la imagen crezca a cualquier porcentaje (ej. 465%, 1000%) sin ser truncada ni cortada en los bordes.
+- **Renderizado Adaptativo de Píxeles**:
+  - Activación automática de `image-rendering: pixelated` cuando la escala de zoom supera el 200%, manteniendo nítidos los bordes de sprites, iconos y recursos de baja resolución.
+
 ## [v1.3.5] - 2026-10-25
 
 ### ✨ Paneo y Arrastre con el Mouse en el Visor de Imágenes (*Pan & Drag*)

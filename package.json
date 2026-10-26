@@ -1,6 +1,6 @@
 {
   "name": "workspace-studio",
-  "version": "1.3.5",
+  "version": "1.3.6",
   "description": "Suite de edición de código HTML/CSS, vista previa en vivo y visor PDF para el panel auxiliar de Antigravity 2.0",
   "main": "server.js",
   "scripts": {
