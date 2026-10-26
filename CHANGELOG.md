@@ -2,6 +2,22 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.4.2] - 2026-10-25
+
+### 🎨 Colorimetría de la Lista de Archivos Idéntica a Open File (#9d9d9d)
+- **Sincronización Cromática con Antigravity 2.0**:
+  - Verificado y ajustado el color de fuente de los archivos y carpetas inactivos del explorador al valor exacto `#9d9d9d` (sustituyendo el tono anterior más claro `#cccccc`), logrando paridad visual total con el panel nativo de Open File.
+  - El archivo activo / seleccionado se mantiene destacado en color más claro (`#ffffff`) con fondo resaltado para máxima legibilidad.
+
+### 🎨 Icono Tipográfico "T" para la Herramienta de Texto en PDF
+- **Sustitución de Icono Genérico**:
+  - Reemplazado el icono de lápiz (`codicon-edit`) por un glifo tipográfico estilizado **"T"** (`<span class="pdf-text-tool-glyph">T</span>`), alineándose con los estándares visuales de herramientas de edición de documentos PDF (como Adobe Acrobat).
+
+### 🐛 Corrección de Selección y Arrastre en Anotaciones PDF
+- **Preservación del Árbol DOM Durante `mousedown`**:
+  - Corregido el bug donde `renderPdfAnnotations()` destruía el elemento (`itemEl`) del DOM antes de iniciar `handleDragStart`, provocando que las anotaciones no se movieran en pantalla al arrastrarlas con el mouse.
+  - Implementada selección reactiva directa en el DOM (`.selected` y tiradores de esquina `.handle`) sin vaciar la capa, activando automáticamente la herramienta de selección (`select`) y garantizando arrastre y redimensionamiento fluidos.
+
 ## [v1.4.1] - 2026-10-25
 
 ### ✨ Botón de Recargar Archivo y Atajo Universal de Ajuste (<kbd>Ctrl</kbd> + <kbd>0</kbd>)

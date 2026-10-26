@@ -1,7 +1,7 @@
 {
   "name": "workspace-studio",
   "displayName": "Workspace Studio",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Suite de edición de código HTML/CSS/MD con CodeMirror 6, edición de PDF, visor de imágenes, visor 3D WebGL (STL, OBJ, GLTF, GLB), selector dinámico de Workspace y visor integrado en Antigravity 2.0.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

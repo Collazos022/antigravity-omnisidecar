@@ -1179,10 +1179,35 @@ document.addEventListener('DOMContentLoaded', () => {
         if (itemEl.classList.contains('editing')) return;
 
         e.stopPropagation();
+
+        if (currentPdfTool !== 'select') {
+          setPdfTool('select');
+        }
+
         selectedAnnotation = ann;
+
+        // Actualizar estado de selección en el DOM existente sin destruirlo
+        pdfAnnotationLayer.querySelectorAll('.pdf-annotation-item').forEach(el => {
+          if (el !== itemEl) {
+            el.classList.remove('selected');
+            el.querySelectorAll('.handle').forEach(h => h.remove());
+          }
+        });
+
+        itemEl.classList.add('selected');
+        ['nw', 'ne', 'se', 'sw'].forEach(hName => {
+          if (!itemEl.querySelector(`.handle-${hName}`)) {
+            const h = document.createElement('div');
+            h.className = `handle handle-${hName}`;
+            h.dataset.handle = hName;
+            itemEl.appendChild(h);
+          }
+        });
+
+        btnPdfDeleteAnnotation.style.display = 'flex';
         if (ann.fontSize) pdfFontSizeSelect.value = String(ann.fontSize);
         if (ann.color) pdfColorPicker.value = ann.color;
-        renderPdfAnnotations();
+
         handleDragStart(e, ann, itemEl);
       });
 
