@@ -2399,7 +2399,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     <!-- 3. Breve descripción -->
     <div style="color: #94a3b8; font-size: 11px; line-height: 1.35; margin-bottom: 8px;">
-      Suite universal para el panel auxiliar: modelado 3D (STL/OBJ/GLTF), visor de imágenes, suite interactiva de PDF y editor CodeMirror 6.
+      Suite universal para el panel auxiliar: modelado CAD/3D, visor y edición de PDF, visor de imágenes y editor de código CodeMirror 6.
     </div>
 
     <!-- 4. Repo de GitHub -->
@@ -2413,12 +2413,15 @@ document.addEventListener('DOMContentLoaded', () => {
     </div>
 
     <!-- 5. Separador tenue (-------) -->
-    <div style="border-top: 1px solid rgba(255, 255, 255, 0.08); margin: 6px 0 5px 0;"></div>
+    <div style="border-top: 1px solid rgba(255, 255, 255, 0.08); margin: 6px 0 6px 0;"></div>
 
-    <!-- 6. Indicador o atajo -->
-    <div style="color: #64748b; font-size: 10px; line-height: 1.3;">
-      💡 Clic en archivos para previsualizar • Auto-recarga en vivo
-      <div style="margin-top: 2px; opacity: 0.75; font-size: 9.5px;">(3D WebGL • PDF Interactivo • CodeMirror 6 • Imágenes)</div>
+    <!-- 6. Detalles de la funcionalidad relevantes -->
+    <div style="display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: #94a3b8; line-height: 1.35;">
+      <div>• Modelos 3D WebGL con inspección y cotas (STL, OBJ, GLTF)</div>
+      <div>• Suite interactiva de edición, visualización y firma PDF</div>
+      <div>• Visor de imágenes de alta resolución con Pan & Zoom</div>
+      <div>• Editor CodeMirror 6 con Live Preview HTML sincronizado</div>
+      <div>• Explorador de archivos con atajos rápidos de desarrollo</div>
     </div>
   `;
 

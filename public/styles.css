@@ -190,9 +190,10 @@ body, html {
 .brand-container {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  width: 26px;
   height: 26px;
-  padding: 0 6px 0 4px;
+  padding: 0;
   cursor: pointer;
   border-radius: 6px;
   flex-shrink: 0;
@@ -201,14 +202,6 @@ body, html {
 
 .brand-container:hover {
   background-color: var(--btn-hover-bg);
-}
-
-.brand-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-main);
-  letter-spacing: -0.2px;
-  white-space: nowrap;
 }
 
 .brand-logo {
