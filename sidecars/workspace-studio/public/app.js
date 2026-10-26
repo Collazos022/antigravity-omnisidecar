@@ -1,5 +1,5 @@
 // ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.4
+// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.5
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -1551,10 +1551,15 @@ document.addEventListener('DOMContentLoaded', () => {
   btnToggleView.addEventListener('click', toggleView);
 
   // ==========================================================
-  // SUITE DE CONTROL DEL VISOR DE IMÁGENES
+  // SUITE DE CONTROL DEL VISOR DE IMÁGENES (ZOOM Y PANEO / ARRASTRE CON EL MOUSE)
   // ==========================================================
   let imageZoomScale = 1.0;
   let isImageFitMode = true;
+  let panX = 0;
+  let panY = 0;
+  let isPanningImage = false;
+  let panStartX = 0;
+  let panStartY = 0;
 
   function updateImageZoomDisplay() {
     if (imageZoomLevel) {
@@ -1562,15 +1567,33 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (btnImageZoomFit) btnImageZoomFit.classList.toggle('active', isImageFitMode);
     if (btnImageZoomReset) btnImageZoomReset.classList.toggle('active', !isImageFitMode && Math.abs(imageZoomScale - 1.0) < 0.01);
+
+    if (imageCanvasViewport) {
+      if (isImageFitMode) {
+        imageCanvasViewport.classList.remove('pannable', 'panning');
+      } else {
+        imageCanvasViewport.classList.add('pannable');
+      }
+    }
   }
 
-  function applyImageZoom() {
-    if (!viewerImage) return;
+  function applyImageTransform(instant = false) {
+    if (!viewerImage || !imageCheckerBackdrop) return;
+
+    if (instant) {
+      imageCheckerBackdrop.classList.add('no-transition');
+    } else {
+      imageCheckerBackdrop.classList.remove('no-transition');
+    }
+
     if (isImageFitMode) {
+      panX = 0;
+      panY = 0;
       viewerImage.style.maxWidth = '100%';
       viewerImage.style.maxHeight = '100%';
       viewerImage.style.width = 'auto';
       viewerImage.style.height = 'auto';
+      imageCheckerBackdrop.style.transform = 'translate(0px, 0px)';
     } else {
       viewerImage.style.maxWidth = 'none';
       viewerImage.style.maxHeight = 'none';
@@ -1578,27 +1601,51 @@ document.addEventListener('DOMContentLoaded', () => {
         viewerImage.style.width = `${Math.round(viewerImage.naturalWidth * imageZoomScale)}px`;
         viewerImage.style.height = `${Math.round(viewerImage.naturalHeight * imageZoomScale)}px`;
       }
+      imageCheckerBackdrop.style.transform = `translate(${panX}px, ${panY}px)`;
     }
     updateImageZoomDisplay();
   }
 
-  function zoomImage(factor) {
-    if (!viewerImage) return;
+  function zoomImage(factor, cursorRelX = null, cursorRelY = null) {
+    if (!viewerImage || !viewerImage.naturalWidth) return;
+
+    const oldScale = isImageFitMode 
+      ? (viewerImage.getBoundingClientRect().width / viewerImage.naturalWidth)
+      : imageZoomScale;
+
+    let newScale = Math.max(0.05, Math.min(20.0, oldScale * factor));
+
+    if (isImageFitMode) {
+      panX = 0;
+      panY = 0;
+    }
+
+    // Zoom centrado hacia la posición relativa del ratón
+    if (cursorRelX !== null && cursorRelY !== null && oldScale > 0) {
+      const scaleRatio = newScale / oldScale;
+      panX = cursorRelX - scaleRatio * (cursorRelX - panX);
+      panY = cursorRelY - scaleRatio * (cursorRelY - panY);
+    }
+
     isImageFitMode = false;
-    imageZoomScale = Math.max(0.1, Math.min(10.0, imageZoomScale * factor));
-    applyImageZoom();
+    imageZoomScale = newScale;
+    applyImageTransform();
   }
 
   function fitImage() {
     isImageFitMode = true;
     imageZoomScale = 1.0;
-    applyImageZoom();
+    panX = 0;
+    panY = 0;
+    applyImageTransform();
   }
 
   function resetImageZoom() {
     isImageFitMode = false;
     imageZoomScale = 1.0;
-    applyImageZoom();
+    panX = 0;
+    panY = 0;
+    applyImageTransform();
   }
 
   function loadImageDocument(fileItem) {
@@ -1630,14 +1677,54 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnImageZoomReset) btnImageZoomReset.addEventListener('click', resetImageZoom);
   if (btnImageZoomFit) btnImageZoomFit.addEventListener('click', fitImage);
 
+  // Arrastre con el Mouse (Pan / Drag to Explore)
   if (imageCanvasViewport) {
-    imageCanvasViewport.addEventListener('wheel', (e) => {
-      if (e.ctrlKey || e.metaKey) {
-        e.preventDefault();
-        if (e.deltaY < 0) zoomImage(1.15);
-        else zoomImage(0.85);
+    imageCanvasViewport.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return; // Solo clic izquierdo
+      if (isImageFitMode) return; // Si la imagen cabe ajustada, no necesita arrastrar
+
+      isPanningImage = true;
+      panStartX = e.clientX - panX;
+      panStartY = e.clientY - panY;
+      imageCanvasViewport.classList.add('panning');
+      e.preventDefault();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isPanningImage) return;
+      panX = e.clientX - panStartX;
+      panY = e.clientY - panStartY;
+      applyImageTransform(true);
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!isPanningImage) return;
+      isPanningImage = false;
+      if (imageCanvasViewport) {
+        imageCanvasViewport.classList.remove('panning');
       }
+      applyImageTransform(false);
+    });
+
+    // Zoom hacia el cursor con la rueda del ratón
+    imageCanvasViewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = imageCanvasViewport.getBoundingClientRect();
+      const cursorRelX = e.clientX - (rect.left + rect.width / 2);
+      const cursorRelY = e.clientY - (rect.top + rect.height / 2);
+      const factor = e.deltaY < 0 ? 1.15 : 0.85;
+      zoomImage(factor, cursorRelX, cursorRelY);
     }, { passive: false });
+
+    // Doble clic para alternar Ajustar <-> 100%
+    imageCanvasViewport.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      if (isImageFitMode) {
+        resetImageZoom();
+      } else {
+        fitImage();
+      }
+    });
   }
 
   function renderLivePreview() {

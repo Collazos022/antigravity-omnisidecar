@@ -2,6 +2,18 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.3.5] - 2026-10-25
+
+### ✨ Paneo y Arrastre con el Mouse en el Visor de Imágenes (*Pan & Drag*)
+- **Desplazamiento Interactivo por Arrastre (<kbd>Drag to Pan</kbd>)**:
+  - Incorporada funcionalidad completa de paneo: cuando una imagen se amplía o se coloca en modo 1:1, puedes hacer clic y arrastrar con el botón izquierdo del ratón para explorar cualquier detalle sin restricciones.
+  - Indicadores visuales de cursor nativo: `cursor: grab` en reposo y `cursor: grabbing` durante el arrastre activo.
+  - Transformación acelerada por GPU (`transform: translate`) sin cortes de flexbox ni barras de desplazamiento toscas.
+- **Zoom Inteligente hacia la Posición del Cursor**:
+  - Al girar la rueda del ratón sobre el lienzo, el aumento o reducción se focaliza de forma intuitiva directamente sobre el punto donde se encuentra el cursor.
+- **Atajo Rápido de Doble Clic**:
+  - Doble clic sobre la imagen o el lienzo para alternar instantáneamente entre la vista *Ajustada a la ventana* y la resolución al *100% (1:1)*.
+
 ## [v1.3.4] - 2026-10-25
 
 ### 🐛 Corrección de Apertura Forzada y ✨ Visor Integrado de Imágenes

@@ -1,10 +1,10 @@
-# 💻 Workspace Studio v1.3.4
+# 💻 Workspace Studio v1.3.5
 
-[![Version](https://img.shields.io/badge/version-v1.3.4-blue.svg)](https://semver.org)
+[![Version](https://img.shields.io/badge/version-v1.3.5-blue.svg)](https://semver.org)
 [![Platform](https://img.shields.io/badge/platform-Antigravity%202.0-orange.svg)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> Suite de desarrollo y visualización para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Permite editar código con **CodeMirror 6** (code folding, soporte Markdown y formateador inteligente de tablas), alternar entre código y vista previa (HTML y Markdown), **visor integrado de imágenes** (PNG, JPG, SVG, WebP, GIF, ICO) con zoom y dimensiones, suite de **edición interactiva de documentos PDF con pdf-lib** (texto, whiteout/corrector, formas, resaltador y firmas PNG), consultar documentos PDF directamente dentro de la aplicación, selector y detección dinámica de Workspace sin rutas quemadas, redimensionamiento del panel lateral con el mouse (splitter), listado directo de archivos sin nodo raíz duplicado y acciones rápidas de archivo.
+> Suite de desarrollo y visualización para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Permite editar código con **CodeMirror 6** (code folding, soporte Markdown y formateador inteligente de tablas), alternar entre código y vista previa (HTML y Markdown), **visor integrado de imágenes con paneo/arrastre (*Pan & Zoom*)** (PNG, JPG, SVG, WebP, GIF, ICO), suite de **edición interactiva de documentos PDF con pdf-lib** (texto, whiteout/corrector, formas, resaltador y firmas PNG), consultar documentos PDF directamente dentro de la aplicación, selector y detección dinámica de Workspace sin rutas quemadas, redimensionamiento del panel lateral con el mouse (splitter), listado directo de archivos sin nodo raíz duplicado y acciones rápidas de archivo.
 
 ---
 
@@ -13,7 +13,7 @@
 | Característica | Descripción |
 | :--- | :--- |
 | **🚀 CodeMirror 6 Moderno** | Editor modular con plegado de código (*Code Folding*), números de línea, bracket matching, autocierre de etiquetas/llaves y tema dark `#121212`. |
-| **🖼️ Visor Integrado de Imágenes** | Visualizador dedicado para `.png`, `.jpg`, `.jpeg`, `.svg`, `.webp`, `.gif`, `.ico`, `.bmp`, `.avif` con fondo cuadriculado transparente, información de dimensiones (px), tamaño de archivo, controles de zoom (Ajustar, 1:1, acercar/alejar) y atajo de rueda del ratón con <kbd>Ctrl</kbd>. |
+| **🖼️ Visor de Imágenes con Paneo y Zoom** | Visualizador dedicado para `.png`, `.jpg`, `.jpeg`, `.svg`, `.webp`, `.gif`, `.ico`, `.bmp`, `.avif` con fondo cuadriculado transparente, paneo por arrastre con el mouse (<kbd>drag to pan</kbd>), zoom hacia la posición del cursor con rueda del ratón y doble clic para alternar Ajustar / 100%. |
 | **↔️ Redimensionamiento con el Mouse** | Divisor horizontal interactivo (*splitter / resizer*) que permite ensanchar o estrechar la columna del explorador arrastrando con el mouse, recordando el ancho elegido. |
 | **📁 Explorador Jerárquico Directo** | Visualización limpia de documentos y subcarpetas del repositorio en primer nivel sin nodo raíz duplicado en la lista y sin apertura automática forzada al iniciar. |
 | **📁 Selector Dinámico de Workspace** | Detección automática del repositorio activo del proyecto en Antigravity (`ANTIGRAVITY_PROJECT_ID`), historial de proyectos recientes y modal para cambiar de carpeta o repositorio con un clic. |
