@@ -7,19 +7,29 @@
     "start": "node server.js",
     "test": "node test/verify_endpoints.js"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cared/omnisidecar.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cared/omnisidecar/issues"
+  },
+  "homepage": "https://github.com/cared/omnisidecar#readme",
   "keywords": [
     "antigravity",
     "sidecar",
     "ui-plugin",
-    "html-editor",
-    "live-preview",
-    "pdf-viewer",
-    "image-viewer",
     "3d-viewer",
     "threejs",
     "stl",
     "obj",
-    "gltf"
+    "gltf",
+    "glb",
+    "pdf-editor",
+    "image-viewer",
+    "codemirror-6",
+    "markdown-table-editor",
+    "live-preview"
   ],
   "author": "cared",
   "license": "MIT"
