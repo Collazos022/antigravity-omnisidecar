@@ -25,9 +25,10 @@ function resolvePublicDir() {
 const PUBLIC_DIR = resolvePublicDir();
 
 // Extensiones de archivos admitidas para exploración
-const SUPPORTED_TEXT_EXTS = new Set(['.html', '.htm', '.css', '.js', '.json', '.md', '.txt', '.svg', '.py', '.yml', '.yaml', '.sh', '.xml', '.ini', '.p12', '.cert', '.key', '.gitignore']);
+const SUPPORTED_TEXT_EXTS = new Set(['.html', '.htm', '.css', '.js', '.json', '.md', '.txt', '.svg', '.py', '.yml', '.yaml', '.sh', '.xml', '.ini', '.p12', '.cert', '.key', '.gitignore', '.mtl']);
 const SUPPORTED_PDF_EXTS = new Set(['.pdf']);
 const SUPPORTED_IMG_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ico', '.bmp', '.avif']);
+const SUPPORTED_MODEL_EXTS = new Set(['.stl', '.obj', '.gltf', '.glb']);
 const HEAVY_IGNORED_DIRS = new Set(['node_modules', '.cache', 'dist', 'build', '.gemini']);
 
 // Directorio para datos persistentes del plugin
@@ -278,6 +279,11 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
   '.bmp': 'image/bmp',
   '.avif': 'image/avif',
+  '.stl': 'model/stl',
+  '.obj': 'text/plain; charset=utf-8',
+  '.mtl': 'text/plain; charset=utf-8',
+  '.gltf': 'model/gltf+json; charset=utf-8',
+  '.glb': 'model/gltf-binary',
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
   '.py': 'text/plain; charset=utf-8',
@@ -419,7 +425,9 @@ const server = http.createServer((req, res) => {
 
     const ext = path.extname(resolved).toLowerCase();
     const isImage = SUPPORTED_IMG_EXTS.has(ext);
-    const isRaw = query.raw === '1' || ext === '.pdf' || (isImage && ext !== '.svg') || (isImage && query.raw === '1');
+    const isModel = SUPPORTED_MODEL_EXTS.has(ext);
+    const isBinaryModel = ext === '.stl' || ext === '.glb';
+    const isRaw = query.raw === '1' || ext === '.pdf' || (isImage && ext !== '.svg') || (isImage && query.raw === '1') || isBinaryModel || (isModel && query.raw === '1');
 
     if (isRaw) {
       const mime = MIME_TYPES[ext] || 'application/octet-stream';

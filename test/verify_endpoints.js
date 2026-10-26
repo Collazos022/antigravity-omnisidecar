@@ -131,6 +131,22 @@ async function runTests() {
     if (!setWsData.success || setWsData.workspace !== targetDir) throw new Error('Workspace no coincide tras cambio manual');
     console.log(`✓ POST /api/set-workspace verificado -> ${setWsData.workspace}`);
 
+    // 11. Probar entrega de modelos 3D raw (.stl)
+    const testStlPath = path.join(__dirname, 'test_cube.stl');
+    fs.writeFileSync(testStlPath, 'solid cube\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid cube', 'utf8');
+    const stlRes = await request('GET', `/api/file?path=${encodeURIComponent(testStlPath)}&raw=1`);
+    console.log(`[TEST 9] GET /api/file (.stl raw) -> Status: ${stlRes.statusCode}, Content-Type: ${stlRes.headers['content-type']}`);
+    if (stlRes.statusCode !== 200) throw new Error('Fallo al servir archivo STL raw');
+    if (!stlRes.headers['content-type'] || !stlRes.headers['content-type'].includes('model/stl')) throw new Error('MIME-Type de STL inválido');
+    console.log('✓ Servido binario/raw de modelo 3D verificado');
+    fs.unlinkSync(testStlPath);
+
+    // 12. Probar three.bundle.js estático
+    const threeRes = await request('GET', '/three.bundle.js');
+    console.log(`[TEST 10] GET /three.bundle.js -> Status: ${threeRes.statusCode}`);
+    if (threeRes.statusCode !== 200) throw new Error('Fallo al servir three.bundle.js');
+    console.log('✓ Bundle autónomo de Three.js verificado');
+
     // Limpiar archivo temporal de prueba
     if (fs.existsSync(testFilePath)) {
       fs.unlinkSync(testFilePath);

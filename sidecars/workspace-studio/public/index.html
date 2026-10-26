@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Workspace Studio v1.3.6</title>
+  <title>Workspace Studio v1.4.0</title>
   <link rel="stylesheet" href="codicon.css">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -13,7 +13,7 @@
     <header class="studio-header">
       <div class="header-left">
         <!-- 1. Logotipo oficial de Workspace Studio solo (tooltip con nombre y versión) -->
-        <div class="brand-container action-btn" id="brandLogoBtn" data-tooltip="Workspace Studio v1.3.6">
+        <div class="brand-container action-btn" id="brandLogoBtn" data-tooltip="Workspace Studio v1.4.0">
           <svg class="brand-logo" viewBox="0 0 256 256" width="18" height="18" aria-hidden="true">
             <defs>
               <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -270,6 +270,56 @@
             </div>
           </div>
         </section>
+
+        <!-- 5. Vista de Modelos 3D (Visor WebGL Interactivo para STL, OBJ, GLTF, GLB) -->
+        <section id="viewModel3d" class="view-panel">
+          <div class="model-viewer-container">
+            <div class="preview-toolbar model-toolbar">
+              <div class="model-toolbar-info">
+                <span class="preview-url-badge" id="modelDimBadge">0 × 0 × 0 mm</span>
+                <span class="model-stat-badge" id="modelTrianglesBadge">0 triángulos</span>
+                <span class="model-format-badge" id="modelFormatBadge">3D</span>
+              </div>
+              <div class="model-toolbar-actions">
+                <!-- 1. Rotación automática lenta (Auto-rotate) -->
+                <button id="btnModelAutoRotate" class="action-btn" data-tooltip="Rotación automática">
+                  <i class="codicon codicon-sync"></i>
+                </button>
+                <!-- 2. Centrar / Reset de cámara -->
+                <button id="btnModelResetCamera" class="action-btn" data-tooltip="Centrar modelo (Reset cámara)">
+                  <i class="codicon codicon-screen-normal"></i>
+                </button>
+                <!-- 3. Rejilla / Cama de impresión 3D -->
+                <button id="btnModelToggleGrid" class="action-btn active" data-tooltip="Alternar rejilla base">
+                  <i class="codicon codicon-symbol-misc"></i>
+                </button>
+                <!-- 4. Modo Wireframe / Alámbrico -->
+                <button id="btnModelToggleWireframe" class="action-btn" data-tooltip="Alternar modo alámbrico (Wireframe)">
+                  <i class="codicon codicon-eye"></i>
+                </button>
+                <!-- 5. Caja de Dimensiones (Bounding Box) -->
+                <button id="btnModelToggleBBox" class="action-btn" data-tooltip="Alternar caja de cotas / dimensiones">
+                  <i class="codicon codicon-debug-step-over"></i>
+                </button>
+                <!-- 6. Selector de Color del material -->
+                <div class="model-color-wrapper" id="modelColorWrapper" data-tooltip="Color de material">
+                  <input type="color" id="modelColorPicker" class="model-color-picker" value="#3b82f6" title="Color de modelo">
+                </div>
+                <!-- 7. Animaciones (habilitado solo si el modelo tiene animaciones) -->
+                <button id="btnModelPlayAnim" class="action-btn disabled" data-tooltip="Reproducir animaciones (No disponible en este archivo)" disabled>
+                  <i class="codicon codicon-play"></i>
+                </button>
+              </div>
+            </div>
+            <div class="model-canvas-viewport" id="modelCanvasViewport">
+              <div id="modelLoadingOverlay" class="model-loading-overlay" style="display: none;">
+                <i class="codicon codicon-loading codicon-modifier-spin model-spinner"></i>
+                <span id="modelLoadingText">Cargando modelo 3D...</span>
+              </div>
+              <div id="modelCanvasContainer" class="model-canvas-container"></div>
+            </div>
+          </div>
+        </section>
       </main>
 
       <!-- Divisor Redimensionable de la Columna de Archivos (Splitter con el mouse) -->
@@ -367,6 +417,7 @@
   <script src="tableEditor.js"></script>
   <script src="pdf.min.js"></script>
   <script src="pdf-lib.min.js"></script>
+  <script src="three.bundle.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

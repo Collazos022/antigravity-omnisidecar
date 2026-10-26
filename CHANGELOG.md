@@ -2,6 +2,26 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.4.0] - 2026-10-25
+
+### ✨ Visor Integrado de Modelos 3D WebGL (Three.js) - Fase 1: STL, OBJ, GLTF y GLB
+- **Soporte Nativo de Formatos 3D**:
+  - Incorporada nueva vista dedicada `#viewModel3d` para la inspección paramétrica y visualización acelerada por GPU de archivos `.stl`, `.obj`, `.gltf` y `.glb`.
+  - Servido directo y binario/raw a través de la API (`/api/file?path=...&raw=1`) con tipos MIME normalizados (`model/stl`, `model/obj`, `model/gltf+json`, `model/gltf-binary`).
+- **Barra de Herramientas Dinámica con Adaptación de Capacidades**:
+  - Todas las herramientas se exhiben en la barra superior del visor 3D, desactivándose en gris (`disabled` / `.disabled` con tooltip explicativo del motivo) aquellas que no son compatibles con el archivo en curso, y habilitándose las soportadas.
+  - **Rotación Automática Continua (Auto-Rotate)**: Giro orbital suave en 360° para inspección estética.
+  - **Reset y Centrado de Cámara**: Reposicionamiento instantáneo de la cámara a vista isométrica óptima centrando la pieza.
+  - **Rejilla Base / Cama de Impresión**: Cuadrícula de coordenadas XZ en milímetros adaptativa al volumen de la pieza.
+  - **Modo Alámbrico (Wireframe)**: Alternancia entre sólido con iluminación de estudio y visualización de la malla poligonal.
+  - **Caja de Cotas y Bounding Box**: Límites espaciales tridimensionales con cálculo exacto en milímetros ($X \times Y \times Z$ mm).
+  - **Selector de Color Dinámico**: Personalización en vivo del tono de material para piezas mecánicas STL y OBJ; atenuado en modelos GLTF con texturas PBR integradas para preservar su apariencia original.
+  - **Reproductor de Animaciones 3D**: Soporte para clips de animación en modelos GLTF/GLB con control de Play/Pausa; deshabilitado en gris de forma preventiva para formatos estáticos como STL y OBJ.
+- **Métricas Geométricas y de Impresión 3D en Tiempo Real**:
+  - Badges informativos en cabecera: Dimensiones físicas exactas en milímetros, conteo total de triángulos/polígonos e indicador del formato del archivo activo.
+- **Autonomía 100% Offline (Zero Dependencies Externas)**:
+  - Generado e integrado `public/three.bundle.js` autónomo conteniendo Three.js r128, OrbitControls, STLLoader, OBJLoader y GLTFLoader sin requerir conexión a internet ni CDNs.
+
 ## [v1.3.6] - 2026-10-25
 
 ### 🐛 Corrección de Recorte Rectangular en Zoom de Imágenes

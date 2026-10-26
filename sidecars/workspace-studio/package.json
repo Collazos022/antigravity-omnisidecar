@@ -1,7 +1,7 @@
 {
   "name": "workspace-studio",
-  "version": "1.3.6",
-  "description": "Suite de edición de código HTML/CSS, vista previa en vivo y visor PDF para el panel auxiliar de Antigravity 2.0",
+  "version": "1.4.0",
+  "description": "Suite de edición de código HTML/CSS, vista previa en vivo, visor PDF, visor de imágenes y visor 3D WebGL (STL, OBJ, GLTF, GLB) para el panel auxiliar de Antigravity 2.0",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -13,7 +13,13 @@
     "ui-plugin",
     "html-editor",
     "live-preview",
-    "pdf-viewer"
+    "pdf-viewer",
+    "image-viewer",
+    "3d-viewer",
+    "threejs",
+    "stl",
+    "obj",
+    "gltf"
   ],
   "author": "cared",
   "license": "MIT"

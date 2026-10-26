@@ -1,10 +1,10 @@
-# 💻 Workspace Studio v1.3.6
+# 💻 Workspace Studio v1.4.0
 
-[![Version](https://img.shields.io/badge/version-v1.3.6-blue.svg)](https://semver.org)
+[![Version](https://img.shields.io/badge/version-v1.4.0-blue.svg)](https://semver.org)
 [![Platform](https://img.shields.io/badge/platform-Antigravity%202.0-orange.svg)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> Suite de desarrollo y visualización para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Permite editar código con **CodeMirror 6** (code folding, soporte Markdown y formateador inteligente de tablas), alternar entre código y vista previa (HTML y Markdown), **visor integrado de imágenes con paneo/arrastre (*Pan & Zoom*)** (PNG, JPG, SVG, WebP, GIF, ICO), suite de **edición interactiva de documentos PDF con pdf-lib** (texto, whiteout/corrector, formas, resaltador y firmas PNG), consultar documentos PDF directamente dentro de la aplicación, selector y detección dinámica de Workspace sin rutas quemadas, redimensionamiento del panel lateral con el mouse (splitter), listado directo de archivos sin nodo raíz duplicado y acciones rápidas de archivo.
+> Suite de desarrollo y visualización para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Permite editar código con **CodeMirror 6** (code folding, soporte Markdown y formateador inteligente de tablas), alternar entre código y vista previa (HTML y Markdown), **visor integrado 3D WebGL (STL, OBJ, GLTF, GLB)** con órbita 360°, inspección de cotas métricas ($X \times Y \times Z$ mm), conteo de triángulos, rejilla base, modo alámbrico (*wireframe*), caja de límites (*bounding box*), selector de color y reproductor de animaciones, **visor integrado de imágenes con paneo/arrastre (*Pan & Zoom*)** (PNG, JPG, SVG, WebP, GIF, ICO), suite de **edición interactiva de documentos PDF con pdf-lib** (texto, whiteout/corrector, formas, resaltador y firmas PNG), consultar documentos PDF directamente dentro de la aplicación, selector y detección dinámica de Workspace sin rutas quemadas, redimensionamiento del panel lateral con el mouse (splitter), listado directo de archivos sin nodo raíz duplicado y acciones rápidas de archivo.
 
 ---
 
@@ -12,6 +12,7 @@
 
 | Característica | Descripción |
 | :--- | :--- |
+| **🧊 Visor Integrado 3D WebGL (Three.js)** | Inspección tridimensional acelerada por GPU para piezas y modelos `.stl`, `.obj`, `.gltf` y `.glb`. Incluye órbita 360°, paneo, zoom, centrado automático, caja de dimensiones métricas ($X \times Y \times Z$ mm), contador de triángulos poligonales, modo wireframe, cama de impresión base, selector de color dinámico y soporte de animaciones 3D. Las herramientas no soportadas por el tipo de archivo actual aparecen en gris deshabilitadas con tooltip explicativo. |
 | **🚀 CodeMirror 6 Moderno** | Editor modular con plegado de código (*Code Folding*), números de línea, bracket matching, autocierre de etiquetas/llaves y tema dark `#121212`. |
 | **🖼️ Visor de Imágenes con Paneo y Zoom** | Visualizador dedicado para `.png`, `.jpg`, `.jpeg`, `.svg`, `.webp`, `.gif`, `.ico`, `.bmp`, `.avif` con fondo cuadriculado transparente, paneo por arrastre con el mouse (<kbd>drag to pan</kbd>), zoom hacia la posición del cursor con rueda del ratón y doble clic para alternar Ajustar / 100%. |
 | **↔️ Redimensionamiento con el Mouse** | Divisor horizontal interactivo (*splitter / resizer*) que permite ensanchar o estrechar la columna del explorador arrastrando con el mouse, recordando el ancho elegido. |

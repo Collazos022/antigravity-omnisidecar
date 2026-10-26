@@ -1325,6 +1325,173 @@ body, html {
 }
 
 /* ==========================================================
+   VISOR INTERACTIVO 3D (STL, OBJ, GLTF, GLB) - THREE.JS
+   ========================================================== */
+.model-viewer-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background-color: #121212;
+  overflow: hidden;
+  position: relative;
+}
+
+.model-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 34px;
+  padding: 0 10px;
+  background-color: var(--bg-panel);
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.model-toolbar-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.model-stat-badge {
+  font-family: var(--font-code);
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.model-format-badge {
+  font-family: var(--font-code);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background-color: #2a2a2a;
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  letter-spacing: 0.5px;
+}
+
+.model-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.model-color-wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 1px solid var(--border-color);
+  background-color: #1e1e1e;
+  transition: border-color 0.15s ease;
+}
+
+.model-color-wrapper:hover {
+  border-color: #555555;
+}
+
+.model-color-wrapper.disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.model-color-picker {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  background: transparent;
+  padding: 0;
+}
+
+.model-color-picker::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.model-color-picker::-webkit-color-swatch {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+}
+
+.model-canvas-viewport {
+  flex: 1;
+  width: 100%;
+  height: calc(100% - 34px);
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #262626 0%, #151515 100%);
+  user-select: none;
+}
+
+.model-canvas-container {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.model-canvas-container canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  outline: none;
+  cursor: grab;
+}
+
+.model-canvas-container canvas:active {
+  cursor: grabbing;
+}
+
+.model-loading-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background-color: rgba(18, 18, 18, 0.85);
+  backdrop-filter: blur(4px);
+  z-index: 20;
+  color: #ffffff;
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+
+.model-spinner {
+  font-size: 28px;
+  color: var(--accent-color);
+}
+
+/* Estado deshabilitado para botones de acción con tooltip preservado */
+.action-btn:disabled,
+.action-btn.disabled {
+  opacity: 0.35 !important;
+  cursor: not-allowed !important;
+  filter: grayscale(100%);
+  background-color: transparent !important;
+  color: var(--text-muted) !important;
+}
+
+/* ==========================================================
    TOOLTIPS FLOTANTES ESTILO ANTIGRAVITY (REFERENCIA VIEW DIFF)
    ========================================================== */
 [data-tooltip] {

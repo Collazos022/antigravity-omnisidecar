@@ -74,6 +74,25 @@ document.addEventListener('DOMContentLoaded', () => {
   const imageCheckerBackdrop = document.getElementById('imageCheckerBackdrop');
   const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ico', '.bmp', '.avif']);
 
+  // Elementos del Visor de Modelos 3D (Three.js WebGL)
+  const viewModel3d = document.getElementById('viewModel3d');
+  const modelDimBadge = document.getElementById('modelDimBadge');
+  const modelTrianglesBadge = document.getElementById('modelTrianglesBadge');
+  const modelFormatBadge = document.getElementById('modelFormatBadge');
+  const btnModelAutoRotate = document.getElementById('btnModelAutoRotate');
+  const btnModelResetCamera = document.getElementById('btnModelResetCamera');
+  const btnModelToggleGrid = document.getElementById('btnModelToggleGrid');
+  const btnModelToggleWireframe = document.getElementById('btnModelToggleWireframe');
+  const btnModelToggleBBox = document.getElementById('btnModelToggleBBox');
+  const modelColorWrapper = document.getElementById('modelColorWrapper');
+  const modelColorPicker = document.getElementById('modelColorPicker');
+  const btnModelPlayAnim = document.getElementById('btnModelPlayAnim');
+  const modelCanvasViewport = document.getElementById('modelCanvasViewport');
+  const modelCanvasContainer = document.getElementById('modelCanvasContainer');
+  const modelLoadingOverlay = document.getElementById('modelLoadingOverlay');
+  const modelLoadingText = document.getElementById('modelLoadingText');
+  const MODEL_EXTENSIONS = new Set(['.stl', '.obj', '.gltf', '.glb']);
+
   // Contenedor del Editor CodeMirror 6
   const cmEditorMount = document.getElementById('cmEditorMount');
   let cmView = null;
@@ -262,6 +281,11 @@ document.addEventListener('DOMContentLoaded', () => {
       case '.conf':
       case '.ini':
         return '<span class="seti-icon" style="color: #6d8086;">\uE019</span>'; // _config
+      case '.stl':
+      case '.obj':
+      case '.gltf':
+      case '.glb':
+        return '<i class="codicon codicon-symbol-misc" style="color: #38bdf8;"></i>'; // Modelo 3D
       default:
         return '<i class="codicon codicon-file" style="color: #d4d7d6;"></i>';
     }
@@ -487,6 +511,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateStats() {
+    if (currentViewMode === 'model3d' && currentFile) {
+      editorStatsLabel.textContent = `Modelo 3D (${currentFile.name} | ${formatFileSize(currentFile.size || 0)})`;
+      return;
+    }
     if (currentViewMode === 'image' && currentFile) {
       const dim = (viewerImage.naturalWidth && viewerImage.naturalHeight)
         ? `${viewerImage.naturalWidth} × ${viewerImage.naturalHeight} px | `
@@ -563,6 +591,14 @@ document.addEventListener('DOMContentLoaded', () => {
       currentRenderTask = null;
     }
     if (pdfAnnotationLayer) pdfAnnotationLayer.innerHTML = '';
+
+    // Limpiar visor de modelos 3D
+    if (viewModel3d) {
+      if (modelDimBadge) modelDimBadge.textContent = '0 × 0 × 0 mm';
+      if (modelTrianglesBadge) modelTrianglesBadge.textContent = '0 triángulos';
+      if (modelFormatBadge) modelFormatBadge.textContent = '3D';
+      if (typeof cleanup3DScene === 'function') cleanup3DScene();
+    }
 
     btnToggleView.style.display = 'none';
     btnSave.style.display = 'none';
@@ -767,6 +803,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const ext = (fileItem.ext || '').toLowerCase();
     const isImage = IMAGE_EXTENSIONS.has(ext);
+    const isModel3D = MODEL_EXTENSIONS.has(ext);
     const isMarkdown = (ext === '.md' || ext === '.markdown');
     const isHtml = (ext === '.html' || ext === '.htm');
 
@@ -779,7 +816,18 @@ document.addEventListener('DOMContentLoaded', () => {
     // Botón de formateo de tablas visible solo en Markdown
     btnFormatTable.style.display = isMarkdown ? 'flex' : 'none';
 
-    // 1. Caso: Imagen (PNG, JPG, JPEG, GIF, SVG, WEBP, ICO, BMP, AVIF)
+    // 1. Caso: Modelo 3D (STL, OBJ, GLTF, GLB)
+    if (isModel3D) {
+      btnSave.style.display = 'none';
+      btnToggleView.style.display = 'none';
+      btnSearch.style.display = 'none';
+      closeSearch();
+      setMode('model3d');
+      load3DModel(fileItem);
+      return;
+    }
+
+    // 2. Caso: Imagen (PNG, JPG, JPEG, GIF, SVG, WEBP, ICO, BMP, AVIF)
     if (isImage) {
       btnSave.style.display = ext === '.svg' ? 'flex' : 'none';
       btnToggleView.style.display = ext === '.svg' ? 'flex' : 'none';
@@ -802,7 +850,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // 2. Caso: Documento PDF
+    // 3. Caso: Documento PDF
     if (ext === '.pdf') {
       btnSave.style.display = 'flex';
       btnToggleView.style.display = 'none';
@@ -813,7 +861,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // 3. Caso: Archivo de texto/código (HTML, CSS, JS, PY, JSON, MD, etc.)
+    // 4. Caso: Archivo de texto/código (HTML, CSS, JS, PY, JSON, MD, etc.)
     btnSave.style.display = 'flex';
     btnToggleView.style.display = (isHtml || isMarkdown) ? 'flex' : 'none';
     btnSearch.style.display = 'flex';
@@ -1488,6 +1536,7 @@ document.addEventListener('DOMContentLoaded', () => {
     viewMarkdownPreview.classList.remove('active');
     viewPdf.classList.remove('active');
     if (viewImage) viewImage.classList.remove('active');
+    if (viewModel3d) viewModel3d.classList.remove('active');
     btnToggleView.classList.remove('active-preview');
 
     const ext = currentFile ? (currentFile.ext || '').toLowerCase() : '';
@@ -1524,6 +1573,17 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } else if (mode === 'pdf') {
       viewPdf.classList.add('active');
+    } else if (mode === 'model3d') {
+      if (viewModel3d) viewModel3d.classList.add('active');
+      if (threeRenderer && threeCamera && modelCanvasViewport) {
+        setTimeout(() => {
+          const w = modelCanvasViewport.clientWidth || 300;
+          const h = modelCanvasViewport.clientHeight || 300;
+          threeCamera.aspect = w / h;
+          threeCamera.updateProjectionMatrix();
+          threeRenderer.setSize(w, h);
+        }, 50);
+      }
     }
 
     updateStats();
@@ -2201,6 +2261,526 @@ document.addEventListener('DOMContentLoaded', () => {
       setDirty(false);
     }
   });
+
+  // ==========================================================
+  // SUITE DE RENDERIZADO Y VISOR 3D WEBGL (THREE.JS)
+  // Formatos soportados: STL, OBJ, GLTF, GLB
+  // ==========================================================
+  let threeScene = null;
+  let threeCamera = null;
+  let threeRenderer = null;
+  let threeControls = null;
+  let threeAnimFrameId = null;
+  let currentModelGroup = null;
+  let threeGridHelper = null;
+  let threeBBoxHelper = null;
+  let threeClock = null;
+  let threeMixer = null;
+  let threeAnimAction = null;
+  let isPlayingAnimation = false;
+  let isWireframeActive = false;
+  let isBBoxActive = false;
+  let isGridActive = true;
+  let isAutoRotateActive = false;
+  let currentModelColor = '#3b82f6';
+  let modelResizeObserver = null;
+  let defaultCameraState = { position: null, target: null };
+
+  function initThreeScene() {
+    if (threeRenderer) return;
+    if (!window.THREE) {
+      console.error('[Workspace Studio] Three.js no está disponible en window.THREE');
+      return;
+    }
+
+    const container = modelCanvasContainer;
+    const width = container.clientWidth || 600;
+    const height = container.clientHeight || 500;
+
+    // 1. Escena
+    threeScene = new THREE.Scene();
+
+    // 2. Cámara de perspectiva
+    threeCamera = new THREE.PerspectiveCamera(45, width / height, 0.1, 10000);
+    threeCamera.position.set(150, 150, 200);
+
+    // 3. Renderer WebGL
+    try {
+      threeRenderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance'
+      });
+      threeRenderer.setSize(width, height);
+      threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      if (THREE.sRGBEncoding) {
+        threeRenderer.outputEncoding = THREE.sRGBEncoding;
+      }
+      container.innerHTML = '';
+      container.appendChild(threeRenderer.domElement);
+    } catch (e) {
+      console.error('[Workspace Studio] Error inicializando WebGLRenderer:', e);
+      return;
+    }
+
+    // 4. OrbitControls
+    if (THREE.OrbitControls) {
+      threeControls = new THREE.OrbitControls(threeCamera, threeRenderer.domElement);
+      threeControls.enableDamping = true;
+      threeControls.dampingFactor = 0.05;
+      threeControls.screenSpacePanning = true;
+      threeControls.minDistance = 1;
+      threeControls.maxDistance = 8000;
+    }
+
+    // 5. Luces de escena (Iluminación de estudio óptima para piezas CAD / 3D)
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+    threeScene.add(ambientLight);
+
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.85);
+    dirLight1.position.set(200, 400, 300);
+    threeScene.add(dirLight1);
+
+    const dirLight2 = new THREE.DirectionalLight(0xffffff, 0.45);
+    dirLight2.position.set(-200, -200, -200);
+    threeScene.add(dirLight2);
+
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x333333, 0.4);
+    threeScene.add(hemiLight);
+
+    // 6. Rejilla base (cama de impresión)
+    threeGridHelper = new THREE.GridHelper(200, 20, 0x007acc, 0x3e3e3e);
+    threeGridHelper.position.y = 0;
+    threeGridHelper.visible = isGridActive;
+    threeScene.add(threeGridHelper);
+
+    // 7. Reloj para animaciones
+    threeClock = new THREE.Clock();
+
+    // 8. Bucle de animación continuo
+    function animateThree() {
+      threeAnimFrameId = requestAnimationFrame(animateThree);
+      const delta = threeClock ? threeClock.getDelta() : 0.016;
+
+      if (threeControls) {
+        threeControls.update();
+      }
+
+      if (threeMixer && isPlayingAnimation) {
+        threeMixer.update(delta);
+      }
+
+      if (threeRenderer && threeScene && threeCamera) {
+        threeRenderer.render(threeScene, threeCamera);
+      }
+    }
+    animateThree();
+
+    // 9. ResizeObserver para ajuste dinámico al mover el splitter
+    if (window.ResizeObserver && modelCanvasViewport) {
+      modelResizeObserver = new ResizeObserver(() => {
+        if (!threeRenderer || !threeCamera || !modelCanvasViewport) return;
+        const w = modelCanvasViewport.clientWidth;
+        const h = modelCanvasViewport.clientHeight;
+        if (w > 0 && h > 0) {
+          threeCamera.aspect = w / h;
+          threeCamera.updateProjectionMatrix();
+          threeRenderer.setSize(w, h);
+        }
+      });
+      modelResizeObserver.observe(modelCanvasViewport);
+    }
+  }
+
+  // Carga de modelos 3D según formato
+  async function load3DModel(fileItem) {
+    initThreeScene();
+    if (!threeScene) {
+      showToast('⚠️ No se pudo inicializar el visor 3D WebGL');
+      return;
+    }
+
+    clearCurrentModel();
+
+    modelLoadingOverlay.style.display = 'flex';
+    modelLoadingText.textContent = `Cargando ${fileItem.name}...`;
+
+    const ext = (fileItem.ext || '').toLowerCase();
+    const formatName = ext.replace('.', '').toUpperCase();
+    modelFormatBadge.textContent = formatName;
+
+    const rawUrl = `/api/file?path=${encodeURIComponent(fileItem.fullPath)}&raw=1`;
+
+    try {
+      let object3D = null;
+      let hasAnimations = false;
+      let hasTextures = false;
+
+      if (ext === '.stl') {
+        if (!THREE.STLLoader) throw new Error('Cargador STLLoader no disponible');
+        const loader = new THREE.STLLoader();
+        const geometry = await new Promise((resolve, reject) => {
+          loader.load(rawUrl, resolve, undefined, reject);
+        });
+        geometry.computeVertexNormals();
+        const material = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(currentModelColor),
+          roughness: 0.35,
+          metalness: 0.15
+        });
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        object3D = new THREE.Group();
+        object3D.add(mesh);
+
+      } else if (ext === '.obj') {
+        if (!THREE.OBJLoader) throw new Error('Cargador OBJLoader no disponible');
+        const loader = new THREE.OBJLoader();
+        const obj = await new Promise((resolve, reject) => {
+          loader.load(rawUrl, resolve, undefined, reject);
+        });
+        obj.traverse((child) => {
+          if (child.isMesh) {
+            child.material = new THREE.MeshStandardMaterial({
+              color: new THREE.Color(currentModelColor),
+              roughness: 0.35,
+              metalness: 0.15
+            });
+            child.castShadow = true;
+            child.receiveShadow = true;
+          }
+        });
+        object3D = obj;
+
+      } else if (ext === '.gltf' || ext === '.glb') {
+        if (!THREE.GLTFLoader) throw new Error('Cargador GLTFLoader no disponible');
+        const loader = new THREE.GLTFLoader();
+        const gltf = await new Promise((resolve, reject) => {
+          loader.load(rawUrl, resolve, undefined, reject);
+        });
+        object3D = gltf.scene;
+
+        if (gltf.animations && gltf.animations.length > 0) {
+          hasAnimations = true;
+          threeMixer = new THREE.AnimationMixer(object3D);
+          threeAnimAction = threeMixer.clipAction(gltf.animations[0]);
+        }
+
+        object3D.traverse((child) => {
+          if (child.isMesh && child.material) {
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            for (const m of mats) {
+              if (m.map || m.normalMap || m.roughnessMap) {
+                hasTextures = true;
+                break;
+              }
+            }
+          }
+        });
+      }
+
+      if (!object3D) throw new Error('Formato 3D no reconocido');
+
+      currentModelGroup = object3D;
+      threeScene.add(currentModelGroup);
+
+      // Centrar, calcular cotas y asentar en el plano de la rejilla (Y = 0)
+      setupModelTransformAndStats(currentModelGroup, ext);
+
+      // Configurar botones de barra de herramientas (habilitados / deshabilitados en gris)
+      configure3DToolbar(ext, hasAnimations, hasTextures);
+
+      modelLoadingOverlay.style.display = 'none';
+      updateStats();
+
+    } catch (err) {
+      console.error('[Workspace Studio] Error al cargar modelo 3D:', err);
+      modelLoadingOverlay.style.display = 'none';
+      showToast(`⚠️ Error al cargar modelo 3D: ${err.message || 'Archivo no legible'}`);
+    }
+  }
+
+  // Centrado, cotas y encuadre de cámara
+  function setupModelTransformAndStats(modelGroup, ext) {
+    const box = new THREE.Box3().setFromObject(modelGroup);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+
+    // Centrar en X y Z; asentar la base en Y = 0 (sobre la rejilla)
+    modelGroup.position.x = -center.x;
+    modelGroup.position.z = -center.z;
+    modelGroup.position.y = -box.min.y;
+
+    // Ajustar cuadrícula adaptativa al tamaño del modelo
+    const maxDim = Math.max(size.x, size.y, size.z, 20);
+    const gridDim = Math.max(Math.ceil(maxDim * 1.6 / 50) * 50, 100);
+    if (threeGridHelper) {
+      threeScene.remove(threeGridHelper);
+      threeGridHelper.geometry.dispose();
+      threeGridHelper = new THREE.GridHelper(gridDim, Math.round(gridDim / 10), 0x007acc, 0x3e3e3e);
+      threeGridHelper.position.y = 0;
+      threeGridHelper.visible = isGridActive;
+      threeScene.add(threeGridHelper);
+    }
+
+    // Bounding Box Helper
+    if (threeBBoxHelper) {
+      threeScene.remove(threeBBoxHelper);
+      threeBBoxHelper.dispose();
+    }
+    threeBBoxHelper = new THREE.BoxHelper(modelGroup, 0x00ffcc);
+    threeBBoxHelper.visible = isBBoxActive;
+    threeScene.add(threeBBoxHelper);
+
+    // Conteo de triángulos poligonales
+    let triangleCount = 0;
+    modelGroup.traverse((child) => {
+      if (child.isMesh && child.geometry) {
+        const geo = child.geometry;
+        if (geo.index) {
+          triangleCount += geo.index.count / 3;
+        } else if (geo.attributes && geo.attributes.position) {
+          triangleCount += geo.attributes.position.count / 3;
+        }
+      }
+    });
+
+    // Actualizar badges
+    modelDimBadge.textContent = `${size.x.toFixed(1)} × ${size.z.toFixed(1)} × ${size.y.toFixed(1)} mm`;
+    modelDimBadge.setAttribute('data-tooltip', `Dimensiones: X=${size.x.toFixed(2)} mm, Y=${size.y.toFixed(2)} mm, Z=${size.z.toFixed(2)} mm`);
+    modelTrianglesBadge.textContent = `${Math.round(triangleCount).toLocaleString()} triángulos`;
+
+    // Posición isométrica óptima de la cámara
+    const camDist = Math.max(maxDim * 1.8, 30);
+    const targetY = size.y / 2;
+    threeCamera.position.set(camDist * 0.9, camDist * 0.75 + targetY, camDist * 1.1);
+    threeCamera.near = Math.max(camDist / 500, 0.1);
+    threeCamera.far = Math.max(camDist * 100, 5000);
+    threeCamera.updateProjectionMatrix();
+
+    if (threeControls) {
+      threeControls.target.set(0, targetY, 0);
+      threeControls.update();
+    }
+
+    defaultCameraState.position = threeCamera.position.clone();
+    defaultCameraState.target = new THREE.Vector3(0, targetY, 0);
+  }
+
+  // Configuración de la barra según capacidades del archivo
+  function configure3DToolbar(ext, hasAnimations, hasTextures) {
+    // 1. Animaciones: solo si contiene clips de animación
+    if (hasAnimations) {
+      btnModelPlayAnim.disabled = false;
+      btnModelPlayAnim.classList.remove('disabled');
+      btnModelPlayAnim.setAttribute('data-tooltip', isPlayingAnimation ? 'Pausar animación' : 'Reproducir animación');
+    } else {
+      btnModelPlayAnim.disabled = true;
+      btnModelPlayAnim.classList.add('disabled');
+      const reason = (ext === '.stl') 
+        ? 'Animaciones no disponibles en archivos STL' 
+        : ((ext === '.obj') 
+          ? 'Animaciones no disponibles en archivos OBJ' 
+          : 'Este modelo GLTF no contiene clips de animación');
+      btnModelPlayAnim.setAttribute('data-tooltip', reason);
+      if (isPlayingAnimation) toggleModelAnimation();
+    }
+
+    // 2. Selector de color: STL y OBJ siempre pueden cambiarse. GLTF con texturas se deshabilita
+    if (hasTextures) {
+      modelColorWrapper.classList.add('disabled');
+      modelColorPicker.disabled = true;
+      modelColorWrapper.setAttribute('data-tooltip', 'Color no editable: el modelo utiliza texturas PBR integradas');
+    } else {
+      modelColorWrapper.classList.remove('disabled');
+      modelColorPicker.disabled = false;
+      modelColorWrapper.setAttribute('data-tooltip', 'Color de material de la pieza');
+    }
+
+    // 3. Funciones universales habilitadas
+    btnModelAutoRotate.disabled = false;
+    btnModelAutoRotate.classList.remove('disabled');
+
+    btnModelResetCamera.disabled = false;
+    btnModelResetCamera.classList.remove('disabled');
+
+    btnModelToggleGrid.disabled = false;
+    btnModelToggleGrid.classList.remove('disabled');
+
+    btnModelToggleWireframe.disabled = false;
+    btnModelToggleWireframe.classList.remove('disabled');
+
+    btnModelToggleBBox.disabled = false;
+    btnModelToggleBBox.classList.remove('disabled');
+  }
+
+  // Alternar reproducción de animación
+  function toggleModelAnimation() {
+    if (!threeMixer || !threeAnimAction) return;
+    isPlayingAnimation = !isPlayingAnimation;
+    if (isPlayingAnimation) {
+      threeAnimAction.paused = false;
+      threeAnimAction.play();
+      btnModelPlayAnim.classList.add('active');
+      btnModelPlayAnim.innerHTML = '<i class="codicon codicon-debug-pause"></i>';
+      btnModelPlayAnim.setAttribute('data-tooltip', 'Pausar animación');
+    } else {
+      threeAnimAction.paused = true;
+      btnModelPlayAnim.classList.remove('active');
+      btnModelPlayAnim.innerHTML = '<i class="codicon codicon-play"></i>';
+      btnModelPlayAnim.setAttribute('data-tooltip', 'Reproducir animación');
+    }
+  }
+
+  // Limpiar modelo actual
+  function clearCurrentModel() {
+    if (currentModelGroup && threeScene) {
+      threeScene.remove(currentModelGroup);
+      currentModelGroup.traverse((child) => {
+        if (child.isMesh) {
+          if (child.geometry) child.geometry.dispose();
+          if (child.material) {
+            if (Array.isArray(child.material)) {
+              child.material.forEach(m => m.dispose());
+            } else {
+              child.material.dispose();
+            }
+          }
+        }
+      });
+      currentModelGroup = null;
+    }
+    if (threeBBoxHelper && threeScene) {
+      threeScene.remove(threeBBoxHelper);
+      threeBBoxHelper.dispose();
+      threeBBoxHelper = null;
+    }
+    if (threeMixer) {
+      threeMixer.stopAllAction();
+      threeMixer = null;
+      threeAnimAction = null;
+    }
+    isPlayingAnimation = false;
+    isWireframeActive = false;
+    if (btnModelToggleWireframe) btnModelToggleWireframe.classList.remove('active');
+    if (btnModelPlayAnim) {
+      btnModelPlayAnim.innerHTML = '<i class="codicon codicon-play"></i>';
+      btnModelPlayAnim.classList.remove('active');
+    }
+  }
+
+  // Limpieza total del visor 3D
+  function cleanup3DScene() {
+    clearCurrentModel();
+    if (threeAnimFrameId) {
+      cancelAnimationFrame(threeAnimFrameId);
+      threeAnimFrameId = null;
+    }
+    if (modelResizeObserver) {
+      modelResizeObserver.disconnect();
+      modelResizeObserver = null;
+    }
+    if (threeGridHelper && threeScene) {
+      threeScene.remove(threeGridHelper);
+      threeGridHelper.geometry.dispose();
+      threeGridHelper = null;
+    }
+    if (threeRenderer) {
+      threeRenderer.dispose();
+      if (threeRenderer.domElement && threeRenderer.domElement.parentNode) {
+        threeRenderer.domElement.parentNode.removeChild(threeRenderer.domElement);
+      }
+      threeRenderer = null;
+    }
+    threeScene = null;
+    threeCamera = null;
+    threeControls = null;
+  }
+
+  // Event Listeners de la barra de herramientas 3D
+  if (btnModelAutoRotate) {
+    btnModelAutoRotate.addEventListener('click', () => {
+      if (btnModelAutoRotate.disabled) return;
+      isAutoRotateActive = !isAutoRotateActive;
+      if (threeControls) {
+        threeControls.autoRotate = isAutoRotateActive;
+        threeControls.autoRotateSpeed = 2.0;
+      }
+      btnModelAutoRotate.classList.toggle('active', isAutoRotateActive);
+    });
+  }
+
+  if (btnModelResetCamera) {
+    btnModelResetCamera.addEventListener('click', () => {
+      if (btnModelResetCamera.disabled || !threeCamera || !threeControls) return;
+      if (defaultCameraState.position && defaultCameraState.target) {
+        threeCamera.position.copy(defaultCameraState.position);
+        threeControls.target.copy(defaultCameraState.target);
+        threeControls.update();
+        showToast('Cámara reestablecida al centro');
+      }
+    });
+  }
+
+  if (btnModelToggleGrid) {
+    btnModelToggleGrid.addEventListener('click', () => {
+      if (btnModelToggleGrid.disabled) return;
+      isGridActive = !isGridActive;
+      if (threeGridHelper) threeGridHelper.visible = isGridActive;
+      btnModelToggleGrid.classList.toggle('active', isGridActive);
+    });
+  }
+
+  if (btnModelToggleWireframe) {
+    btnModelToggleWireframe.addEventListener('click', () => {
+      if (btnModelToggleWireframe.disabled || !currentModelGroup) return;
+      isWireframeActive = !isWireframeActive;
+      btnModelToggleWireframe.classList.toggle('active', isWireframeActive);
+      currentModelGroup.traverse((child) => {
+        if (child.isMesh && child.material) {
+          if (Array.isArray(child.material)) {
+            child.material.forEach(m => { m.wireframe = isWireframeActive; });
+          } else {
+            child.material.wireframe = isWireframeActive;
+          }
+        }
+      });
+    });
+  }
+
+  if (btnModelToggleBBox) {
+    btnModelToggleBBox.addEventListener('click', () => {
+      if (btnModelToggleBBox.disabled) return;
+      isBBoxActive = !isBBoxActive;
+      if (threeBBoxHelper) threeBBoxHelper.visible = isBBoxActive;
+      btnModelToggleBBox.classList.toggle('active', isBBoxActive);
+    });
+  }
+
+  if (modelColorPicker) {
+    modelColorPicker.addEventListener('input', (e) => {
+      currentModelColor = e.target.value;
+      if (!currentModelGroup) return;
+      const newColor = new THREE.Color(currentModelColor);
+      currentModelGroup.traverse((child) => {
+        if (child.isMesh && child.material) {
+          if (Array.isArray(child.material)) {
+            child.material.forEach(m => { if (m.color) m.color.copy(newColor); });
+          } else {
+            if (child.material.color) child.material.color.copy(newColor);
+          }
+        }
+      });
+    });
+  }
+
+  if (btnModelPlayAnim) {
+    btnModelPlayAnim.addEventListener('click', () => {
+      if (btnModelPlayAnim.disabled) return;
+      toggleModelAnimation();
+    });
+  }
 
   // Inicialización limpia
   initCodeMirror();
