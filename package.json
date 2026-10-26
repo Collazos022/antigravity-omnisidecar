@@ -1,7 +1,7 @@
 {
   "name": "omnisidecar",
   "version": "1.5.0",
-  "description": "OmniSidecar: Suite universal para el panel auxiliar de Antigravity 2.0 (visor 3D STL/OBJ/GLTF, visor de imágenes con pan & zoom, visor y edición interactiva de PDF, editor CodeMirror 6 y live preview HTML)",
+  "description": "Antigravity-OmniSidecar: Suite universal para el panel auxiliar de Antigravity 2.0 (visor 3D STL/OBJ/GLTF, visor de imágenes con pan & zoom, visor y edición interactiva de PDF, editor CodeMirror 6 y live preview HTML)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

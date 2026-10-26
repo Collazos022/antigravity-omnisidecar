@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <strong>OmniSidecar</strong> es una suite universal de desarrollo, modelado e inspección para el <strong>Auxiliary Pane (panel lateral)</strong> de <strong>Antigravity 2.0</strong>. Diseñada bajo una filosofía minimalista, ligera y sin bloatware (estilo <em>G-Helper</em>), reúne en un único microservicio lateral acelerado por GPU: inspección paramétrica tridimensional de piezas CAD/3D, visor de imágenes de alta resolución con paneo suave, lectura y edición interactiva de documentos PDF, editor de código moderno con CodeMirror 6 y vista previa en vivo con recarga automática.
+  <strong>Antigravity-OmniSidecar</strong> es una suite universal de desarrollo, modelado e inspección para el <strong>Auxiliary Pane (panel lateral)</strong> de <strong>Antigravity 2.0</strong>. Diseñada bajo una filosofía minimalista, ligera y sin bloatware (estilo <em>G-Helper</em>), reúne en un único microservicio lateral acelerado por GPU: inspección paramétrica tridimensional de piezas CAD/3D, visor de imágenes de alta resolución con paneo suave, lectura y edición interactiva de documentos PDF, editor de código moderno con CodeMirror 6 y vista previa en vivo con recarga automática.
 </p>
 
 ---
