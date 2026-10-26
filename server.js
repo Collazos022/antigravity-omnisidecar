@@ -27,6 +27,7 @@ const PUBLIC_DIR = resolvePublicDir();
 // Extensiones de archivos admitidas para exploración
 const SUPPORTED_TEXT_EXTS = new Set(['.html', '.htm', '.css', '.js', '.json', '.md', '.txt', '.svg', '.py', '.yml', '.yaml', '.sh', '.xml', '.ini', '.p12', '.cert', '.key', '.gitignore']);
 const SUPPORTED_PDF_EXTS = new Set(['.pdf']);
+const SUPPORTED_IMG_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ico', '.bmp', '.avif']);
 const HEAVY_IGNORED_DIRS = new Set(['node_modules', '.cache', 'dist', 'build', '.gemini']);
 
 // Directorio para datos persistentes del plugin
@@ -268,7 +269,15 @@ const MIME_TYPES = {
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.bmp': 'image/bmp',
+  '.avif': 'image/avif',
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
   '.py': 'text/plain; charset=utf-8',
@@ -409,7 +418,8 @@ const server = http.createServer((req, res) => {
     }
 
     const ext = path.extname(resolved).toLowerCase();
-    const isRaw = query.raw === '1' || ext === '.pdf';
+    const isImage = SUPPORTED_IMG_EXTS.has(ext);
+    const isRaw = query.raw === '1' || ext === '.pdf' || (isImage && ext !== '.svg') || (isImage && query.raw === '1');
 
     if (isRaw) {
       const mime = MIME_TYPES[ext] || 'application/octet-stream';

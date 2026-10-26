@@ -2,6 +2,19 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.3.4] - 2026-10-25
+
+### 🐛 Corrección de Apertura Forzada y ✨ Visor Integrado de Imágenes
+- **Corrección Crítica de Apertura Forzada de Archivos**:
+  - Eliminada la instrucción que forzaba la carga del primer archivo encontrado en el repositorio (`executeLoadFile(allFiles[0])`).
+  - El espacio de trabajo inicia y cambia de repositorio en un estado limpio ("*Ningún documento abierto*"), permitiendo al usuario decidir qué archivo inspeccionar sin bloqueos accidentales al abrir archivos binarios o pesados.
+- **Visor Integrado de Imágenes Autónomo**:
+  - Incorporada nueva vista `#viewImage` para visualización nativa de formatos: `.png`, `.jpg`, `.jpeg`, `.gif`, `.svg`, `.webp`, `.ico`, `.bmp` y `.avif`.
+  - Fondo de lienzo cuadriculado transparente (*checkered backdrop*) estilo VS Code / Photoshop.
+  - Indicadores en tiempo real de resolución nativa (`ancho × alto px`) y peso del archivo en la barra de herramientas y pie de estado.
+  - Controles de zoom dedicados: *Ajustar a ventana*, tamaño original *1:1*, botones de acercar/alejar y soporte de zoom con rueda del ratón manteniendo pulsado <kbd>Ctrl</kbd>.
+  - Soporte bidireccional para `.svg`: vista previa renderizada gráfica por defecto con botón para alternar a edición de código fuente XML en CodeMirror 6.
+
 ## [v1.3.3] - 2026-10-25
 
 ### ✨ Redimensionamiento de Panel, Explorador Directo y Limpieza de UI

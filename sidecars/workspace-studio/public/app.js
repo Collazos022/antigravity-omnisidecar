@@ -1,5 +1,5 @@
 // ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.3
+// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.4
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -59,6 +59,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const markdownPreviewBody = document.getElementById('markdownPreviewBody');
   const btnReloadMdPreview = document.getElementById('btnReloadMdPreview');
   const viewPdf = document.getElementById('viewPdf');
+  const viewImage = document.getElementById('viewImage');
+
+  // Elementos del Visor de Imágenes
+  const imageDimBadge = document.getElementById('imageDimBadge');
+  const imageSizeBadge = document.getElementById('imageSizeBadge');
+  const viewerImage = document.getElementById('viewerImage');
+  const imageZoomLevel = document.getElementById('imageZoomLevel');
+  const btnImageZoomOut = document.getElementById('btnImageZoomOut');
+  const btnImageZoomIn = document.getElementById('btnImageZoomIn');
+  const btnImageZoomReset = document.getElementById('btnImageZoomReset');
+  const btnImageZoomFit = document.getElementById('btnImageZoomFit');
+  const imageCanvasViewport = document.getElementById('imageCanvasViewport');
+  const imageCheckerBackdrop = document.getElementById('imageCheckerBackdrop');
+  const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ico', '.bmp', '.avif']);
 
   // Contenedor del Editor CodeMirror 6
   const cmEditorMount = document.getElementById('cmEditorMount');
@@ -465,7 +479,21 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   updateThemeDisplay();
 
+  function formatFileSize(bytes) {
+    if (!bytes || bytes <= 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(1024));
+    return (bytes / Math.pow(1024, i)).toFixed(i > 0 ? 1 : 0) + ' ' + units[i];
+  }
+
   function updateStats() {
+    if (currentViewMode === 'image' && currentFile) {
+      const dim = (viewerImage.naturalWidth && viewerImage.naturalHeight)
+        ? `${viewerImage.naturalWidth} × ${viewerImage.naturalHeight} px | `
+        : '';
+      editorStatsLabel.textContent = `Imagen (${dim}${formatFileSize(currentFile.size || 0)})`;
+      return;
+    }
     if (currentViewMode === 'pdf') {
       editorStatsLabel.textContent = `Documento PDF (Pág. ${currentPdfPage}/${pdfDoc ? pdfDoc.numPages : 1})`;
       return;
@@ -504,11 +532,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       renderFileExplorer();
-
-      // Si no hay archivo abierto pero hay archivos disponibles, abrir el primero
-      if (!currentFile && allFiles.length > 0) {
-        executeLoadFile(allFiles[0]);
-      }
+      // No abrir ningún archivo automáticamente al cargar repo; esperar selección del usuario
     } catch (err) {
       console.error('[Workspace Studio] Error al cargar lista de archivos:', err);
     }
@@ -526,6 +550,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     previewFrame.src = 'about:blank';
     markdownPreviewBody.innerHTML = '';
+    viewerImage.src = '';
+    imageDimBadge.textContent = '0 × 0 px';
+    imageSizeBadge.textContent = '0 KB';
     pdfDoc = null;
     pdfRawBytes = null;
     annotationsByPage = {};
@@ -739,6 +766,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderFileExplorer();
 
     const ext = (fileItem.ext || '').toLowerCase();
+    const isImage = IMAGE_EXTENSIONS.has(ext);
     const isMarkdown = (ext === '.md' || ext === '.markdown');
     const isHtml = (ext === '.html' || ext === '.htm');
 
@@ -751,7 +779,30 @@ document.addEventListener('DOMContentLoaded', () => {
     // Botón de formateo de tablas visible solo en Markdown
     btnFormatTable.style.display = isMarkdown ? 'flex' : 'none';
 
-    // 1. Caso: Documento PDF
+    // 1. Caso: Imagen (PNG, JPG, JPEG, GIF, SVG, WEBP, ICO, BMP, AVIF)
+    if (isImage) {
+      btnSave.style.display = ext === '.svg' ? 'flex' : 'none';
+      btnToggleView.style.display = ext === '.svg' ? 'flex' : 'none';
+      btnSearch.style.display = 'none';
+      closeSearch();
+      setMode('image');
+      loadImageDocument(fileItem);
+      if (ext === '.svg') {
+        fetch(`/api/file?path=${encodeURIComponent(fileItem.fullPath)}`)
+          .then(r => r.json())
+          .then(data => {
+            originalContent = data.content || '';
+            if (!cmView) initCodeMirror();
+            if (cmView && window.CodeMirror6) {
+              window.CodeMirror6.setEditorLanguage(cmView, '.svg');
+              window.CodeMirror6.setEditorDoc(cmView, originalContent);
+            }
+          }).catch(() => {});
+      }
+      return;
+    }
+
+    // 2. Caso: Documento PDF
     if (ext === '.pdf') {
       btnSave.style.display = 'flex';
       btnToggleView.style.display = 'none';
@@ -762,7 +813,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // 2. Caso: Archivo de texto/código (HTML, CSS, JS, PY, JSON, MD, etc.)
+    // 3. Caso: Archivo de texto/código (HTML, CSS, JS, PY, JSON, MD, etc.)
     btnSave.style.display = 'flex';
     btnToggleView.style.display = (isHtml || isMarkdown) ? 'flex' : 'none';
     btnSearch.style.display = 'flex';
@@ -1426,7 +1477,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ==========================================================
-  // CAMBIO DINÁMICO DE MODO (CÓDIGO <-> VISTA WEB / MARKDOWN / PDF / EMPTY)
+  // CAMBIO DINÁMICO DE MODO (CÓDIGO <-> VISTA WEB / MARKDOWN / PDF / IMAGEN / EMPTY)
   // ==========================================================
   function setMode(mode) {
     currentViewMode = mode;
@@ -1436,17 +1487,20 @@ document.addEventListener('DOMContentLoaded', () => {
     viewPreview.classList.remove('active');
     viewMarkdownPreview.classList.remove('active');
     viewPdf.classList.remove('active');
+    if (viewImage) viewImage.classList.remove('active');
     btnToggleView.classList.remove('active-preview');
 
     const ext = currentFile ? (currentFile.ext || '').toLowerCase() : '';
     const isMarkdown = (ext === '.md' || ext === '.markdown');
+    const isSvg = (ext === '.svg');
 
     if (mode === 'empty') {
       viewEmpty.classList.add('active');
     } else if (mode === 'code') {
       viewCode.classList.add('active');
-      btnToggleView.setAttribute('data-tooltip', isMarkdown ? 'Vista previa Markdown' : 'Vista previa en navegador');
-      toggleIconSlot.innerHTML = isMarkdown ? '<i class="codicon codicon-eye"></i>' : '<i class="codicon codicon-browser"></i>';
+      const tooltip = isSvg ? 'Ver imagen renderizada' : (isMarkdown ? 'Vista previa Markdown' : 'Vista previa en navegador');
+      btnToggleView.setAttribute('data-tooltip', tooltip);
+      toggleIconSlot.innerHTML = isSvg ? '<i class="codicon codicon-file-media"></i>' : (isMarkdown ? '<i class="codicon codicon-eye"></i>' : '<i class="codicon codicon-browser"></i>');
       setTimeout(() => { if (cmView) cmView.focus(); }, 50);
     } else if (mode === 'preview') {
       // Vista en vivo navegador HTML
@@ -1462,6 +1516,12 @@ document.addEventListener('DOMContentLoaded', () => {
       btnToggleView.setAttribute('data-tooltip', 'Editar Markdown');
       toggleIconSlot.innerHTML = '<i class="codicon codicon-edit"></i>';
       renderMarkdownPreview();
+    } else if (mode === 'image') {
+      if (viewImage) viewImage.classList.add('active');
+      if (isSvg) {
+        btnToggleView.setAttribute('data-tooltip', 'Ver código fuente SVG');
+        toggleIconSlot.innerHTML = '<i class="codicon codicon-code"></i>';
+      }
     } else if (mode === 'pdf') {
       viewPdf.classList.add('active');
     }
@@ -1473,6 +1533,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!currentFile) return;
     const ext = (currentFile.ext || '').toLowerCase();
     const isMarkdown = (ext === '.md' || ext === '.markdown');
+    const isSvg = (ext === '.svg');
+
+    if (isSvg) {
+      if (currentViewMode === 'image') setMode('code');
+      else setMode('image');
+      return;
+    }
 
     if (currentViewMode === 'code') {
       setMode(isMarkdown ? 'markdown' : 'preview');
@@ -1482,6 +1549,96 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   btnToggleView.addEventListener('click', toggleView);
+
+  // ==========================================================
+  // SUITE DE CONTROL DEL VISOR DE IMÁGENES
+  // ==========================================================
+  let imageZoomScale = 1.0;
+  let isImageFitMode = true;
+
+  function updateImageZoomDisplay() {
+    if (imageZoomLevel) {
+      imageZoomLevel.textContent = `${Math.round(imageZoomScale * 100)}%`;
+    }
+    if (btnImageZoomFit) btnImageZoomFit.classList.toggle('active', isImageFitMode);
+    if (btnImageZoomReset) btnImageZoomReset.classList.toggle('active', !isImageFitMode && Math.abs(imageZoomScale - 1.0) < 0.01);
+  }
+
+  function applyImageZoom() {
+    if (!viewerImage) return;
+    if (isImageFitMode) {
+      viewerImage.style.maxWidth = '100%';
+      viewerImage.style.maxHeight = '100%';
+      viewerImage.style.width = 'auto';
+      viewerImage.style.height = 'auto';
+    } else {
+      viewerImage.style.maxWidth = 'none';
+      viewerImage.style.maxHeight = 'none';
+      if (viewerImage.naturalWidth) {
+        viewerImage.style.width = `${Math.round(viewerImage.naturalWidth * imageZoomScale)}px`;
+        viewerImage.style.height = `${Math.round(viewerImage.naturalHeight * imageZoomScale)}px`;
+      }
+    }
+    updateImageZoomDisplay();
+  }
+
+  function zoomImage(factor) {
+    if (!viewerImage) return;
+    isImageFitMode = false;
+    imageZoomScale = Math.max(0.1, Math.min(10.0, imageZoomScale * factor));
+    applyImageZoom();
+  }
+
+  function fitImage() {
+    isImageFitMode = true;
+    imageZoomScale = 1.0;
+    applyImageZoom();
+  }
+
+  function resetImageZoom() {
+    isImageFitMode = false;
+    imageZoomScale = 1.0;
+    applyImageZoom();
+  }
+
+  function loadImageDocument(fileItem) {
+    if (!viewerImage) return;
+    const rawUrl = `/api/file?path=${encodeURIComponent(fileItem.fullPath)}&raw=1`;
+    viewerImage.src = '';
+    imageDimBadge.textContent = 'Cargando...';
+    imageSizeBadge.textContent = formatFileSize(fileItem.size);
+
+    viewerImage.onload = () => {
+      const w = viewerImage.naturalWidth;
+      const h = viewerImage.naturalHeight;
+      imageDimBadge.textContent = `${w} × ${h} px`;
+      imageSizeBadge.textContent = formatFileSize(fileItem.size);
+      fitImage();
+      updateStats();
+    };
+
+    viewerImage.onerror = () => {
+      imageDimBadge.textContent = 'Error al cargar';
+      showToast('⚠️ No se pudo decodificar la imagen');
+    };
+
+    viewerImage.src = rawUrl;
+  }
+
+  if (btnImageZoomIn) btnImageZoomIn.addEventListener('click', () => zoomImage(1.25));
+  if (btnImageZoomOut) btnImageZoomOut.addEventListener('click', () => zoomImage(0.8));
+  if (btnImageZoomReset) btnImageZoomReset.addEventListener('click', resetImageZoom);
+  if (btnImageZoomFit) btnImageZoomFit.addEventListener('click', fitImage);
+
+  if (imageCanvasViewport) {
+    imageCanvasViewport.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        if (e.deltaY < 0) zoomImage(1.15);
+        else zoomImage(0.85);
+      }
+    }, { passive: false });
+  }
 
   function renderLivePreview() {
     if (!currentFile || (currentFile.ext !== '.html' && currentFile.ext !== '.htm')) return;
