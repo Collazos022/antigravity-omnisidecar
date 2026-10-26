@@ -410,12 +410,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
       rowEl.addEventListener('mouseenter', () => {
         const html = `
-          <div class="omni-tooltip-title-row">
-            <span class="omni-tooltip-title">${escapeHtml(node.name)}</span>
-            <span class="omni-tooltip-badge type-folder">Carpeta</span>
-          </div>
+          <div class="omni-tooltip-title">${escapeHtml(node.name)}</div>
           <div class="omni-tooltip-path">${escapeHtml(node.fullPath)}</div>
-          <div class="omni-tooltip-hint">${isExpanded ? 'Clic para contraer carpeta' : 'Clic para expandir carpeta'}</div>
         `;
         showOmniTooltip(html, rowEl, 'right');
       });
@@ -456,46 +452,9 @@ document.addEventListener('DOMContentLoaded', () => {
       rowEl.appendChild(label);
 
       rowEl.addEventListener('mouseenter', () => {
-        let badgeClass = 'type-code';
-        let typeLabel = 'Archivo';
-        let hintText = 'Clic para abrir en el editor';
-        const ext = (node.ext || '').toLowerCase();
-
-        if (['.stl', '.obj', '.gltf', '.glb'].includes(ext)) {
-          badgeClass = 'type-3d';
-          typeLabel = `Modelo 3D ${ext.slice(1).toUpperCase()}`;
-          hintText = 'Clic para inspeccionar 3D y cotas métricas';
-        } else if (ext === '.pdf') {
-          badgeClass = 'type-pdf';
-          typeLabel = 'Documento PDF';
-          hintText = 'Clic para visualizar y editar anotaciones';
-        } else if (['.png', '.jpg', '.jpeg', '.svg', '.webp', '.gif', '.ico', '.bmp', '.avif'].includes(ext)) {
-          badgeClass = 'type-img';
-          typeLabel = `Imagen ${ext.slice(1).toUpperCase()}`;
-          hintText = 'Clic para ver con Pan & Zoom';
-        } else if (ext === '.md' || ext === '.markdown') {
-          badgeClass = 'type-code';
-          typeLabel = 'Markdown GFM';
-          hintText = 'Clic para editar código o ver tablas';
-        } else if (ext === '.html' || ext === '.htm') {
-          badgeClass = 'type-code';
-          typeLabel = 'Documento HTML';
-          hintText = 'Clic para editar o ver Live Preview';
-        } else if (['.js', '.ts', '.json', '.css', '.py'].includes(ext)) {
-          badgeClass = 'type-code';
-          typeLabel = `Código ${ext.slice(1).toUpperCase()}`;
-          hintText = 'Clic para abrir en CodeMirror 6';
-        } else {
-          typeLabel = ext ? `Archivo ${ext.toUpperCase()}` : 'Archivo';
-        }
-
         const html = `
-          <div class="omni-tooltip-title-row">
-            <span class="omni-tooltip-title">${escapeHtml(node.name)}</span>
-            <span class="omni-tooltip-badge ${badgeClass}">${typeLabel}</span>
-          </div>
+          <div class="omni-tooltip-title">${escapeHtml(node.name)}</div>
           <div class="omni-tooltip-path">${escapeHtml(node.fullPath)}</div>
-          <div class="omni-tooltip-hint">${hintText}</div>
         `;
         showOmniTooltip(html, rowEl, 'right');
       });
