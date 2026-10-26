@@ -2,6 +2,22 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.3.2] - 2026-10-25
+
+### ✨ Detección Dinámica de Workspace y Selector Interactivo de Proyectos
+- **Eliminación Total de Rutas Hardcodeadas**:
+  - Erradicada por completo la ruta fija `mysterious-fermi` en el servidor y cliente.
+  - Implementada resolución dinámica en cascada para detectar automáticamente el repositorio del proyecto activo donde se ejecuta la extensión en Antigravity 2.0.
+- **Detección Automática mediante Base de Datos y Variables de Entorno de Antigravity**:
+  - Consulta directa a `conversation_summaries.db` mediante el módulo nativo `node:sqlite` para emparejar `process.env.ANTIGRAVITY_PROJECT_ID` con la ruta física del workspace del usuario.
+  - Soporte de variables `ANTIGRAVITY_WORKSPACE_ROOT` y `WORKSPACE_ROOT`.
+  - Fallback limpio al último espacio de trabajo activo o al directorio de proyectos del usuario.
+- **Selector y Modal Interactivo de Espacios de Trabajo**:
+  - Nuevo modal moderno `#workspaceModal` accesible desde la cabecera del explorador (`#btnChangeWorkspace` y `#btnSwitchWorkspace`).
+  - Campo de texto para abrir o pegar cualquier ruta de carpeta o repositorio del sistema con validación inmediata.
+  - Historial de proyectos recientes detectados en Antigravity con selección directa a 1 clic.
+  - Endpoints de backend `GET /api/workspace-info` y `POST /api/set-workspace` con persistencia de la selección en `active_workspace.json`.
+
 ## [v1.3.1] - 2026-10-25
 
 ### 🐛 Correcciones Críticas de Edición y Persistencia en PDFs

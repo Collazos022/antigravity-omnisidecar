@@ -1,1817 +1,709 @@
-// ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.1
-// ==========================================================
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+let DatabaseSync = null;
+try {
+  DatabaseSync = require('node:sqlite').DatabaseSync;
+} catch (_) {}
 
-document.addEventListener('DOMContentLoaded', () => {
-  // Elementos DOM de cabecera
-  const btnRefreshFiles = document.getElementById('btnRefreshFiles');
-  const btnCloseFile = document.getElementById('btnCloseFile');
-  const fileHeaderDivider = document.getElementById('fileHeaderDivider');
-  const breadcrumbContent = document.getElementById('breadcrumbContent');
-  const breadcrumbDisplay = document.getElementById('breadcrumbDisplay');
-  const dirtyIndicator = document.getElementById('dirtyIndicator');
-  
-  // Acciones rápidas (estilo openFile de Antigravity)
-  const btnSearch = document.getElementById('btnSearch');
-  const btnCopyContent = document.getElementById('btnCopyContent');
-  const btnCopyPath = document.getElementById('btnCopyPath');
-  const btnShowInExplorer = document.getElementById('btnShowInExplorer');
-  const btnFormatTable = document.getElementById('btnFormatTable');
-  const actionSubDivider = document.getElementById('actionSubDivider');
+function resolvePublicDir() {
+  const candidates = [
+    path.join(__dirname, 'public'),
+    __dirname,
+    path.join(__dirname, '..', '..', 'public'),
+    path.join(__dirname, '..', 'public')
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'index.html'))) {
+      return dir;
+    }
+  }
+  return __dirname;
+}
 
-  // Elementos de búsqueda flotante
-  const editorSearchBox = document.getElementById('editorSearchBox');
-  const searchInput = document.getElementById('searchInput');
-  const searchMatchesCount = document.getElementById('searchMatchesCount');
-  const btnSearchPrev = document.getElementById('btnSearchPrev');
-  const btnSearchNext = document.getElementById('btnSearchNext');
-  const btnCloseSearch = document.getElementById('btnCloseSearch');
+const PUBLIC_DIR = resolvePublicDir();
 
-  // Notificación Toast
-  const studioToast = document.getElementById('studioToast');
-  
-  const btnToggleView = document.getElementById('btnToggleView');
-  const toggleIconSlot = document.getElementById('toggleIconSlot');
-  const btnSave = document.getElementById('btnSave');
-  const unsavedDot = document.getElementById('unsavedDot');
-  const btnToggleExplorer = document.getElementById('btnToggleExplorer');
+// Extensiones de archivos admitidas para exploración
+const SUPPORTED_TEXT_EXTS = new Set(['.html', '.htm', '.css', '.js', '.json', '.md', '.txt', '.svg', '.py', '.yml', '.yaml', '.sh', '.xml', '.ini', '.p12', '.cert', '.key', '.gitignore']);
+const SUPPORTED_PDF_EXTS = new Set(['.pdf']);
+const HEAVY_IGNORED_DIRS = new Set(['node_modules', '.cache', 'dist', 'build', '.gemini']);
 
-  // Panel lateral de archivos (Workspace Explorer)
-  const workspaceExplorerSidebar = document.getElementById('workspaceExplorerSidebar');
-  const explorerTitle = document.getElementById('explorerTitle');
-  const explorerFileList = document.getElementById('explorerFileList');
+// Directorio para datos persistentes del plugin
+function getPluginDataDir() {
+  if (process.env.PLUGIN_DATA) {
+    return path.resolve(process.env.PLUGIN_DATA);
+  }
+  return path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data', 'workspace-studio');
+}
 
-  // Vistas principales
-  const viewEmpty = document.getElementById('viewEmpty');
-  const viewCode = document.getElementById('viewCode');
-  const viewPreview = document.getElementById('viewPreview');
-  const viewMarkdownPreview = document.getElementById('viewMarkdownPreview');
-  const markdownPreviewBody = document.getElementById('markdownPreviewBody');
-  const btnReloadMdPreview = document.getElementById('btnReloadMdPreview');
-  const viewPdf = document.getElementById('viewPdf');
+function getActiveWorkspaceConfigPath() {
+  return path.join(getPluginDataDir(), 'active_workspace.json');
+}
 
-  // Contenedor del Editor CodeMirror 6
-  const cmEditorMount = document.getElementById('cmEditorMount');
-  let cmView = null;
-  
-  // Vista previa HTML
-  const previewFrame = document.getElementById('previewFrame');
-  const previewUrlLabel = document.getElementById('previewUrlLabel');
-  const btnReloadPreview = document.getElementById('btnReloadPreview');
+// Variable en memoria para workspace configurado manualmente por el usuario
+let manualUserWorkspace = null;
 
-  // Elementos PDF.js y Suite de Edición con PDF-Lib
-  const pdfCanvas = document.getElementById('pdfCanvas');
-  const pdfCanvasWrapper = document.getElementById('pdfCanvasWrapper');
-  const pdfAnnotationLayer = document.getElementById('pdfAnnotationLayer');
-  const pdfPrev = document.getElementById('pdfPrev');
-  const pdfNext = document.getElementById('pdfNext');
-  const pdfPageNum = document.getElementById('pdfPageNum');
-  const pdfPageCount = document.getElementById('pdfPageCount');
-  const pdfZoomIn = document.getElementById('pdfZoomIn');
-  const pdfZoomOut = document.getElementById('pdfZoomOut');
-  const pdfFitWidth = document.getElementById('pdfFitWidth');
-  const pdfZoomLevel = document.getElementById('pdfZoomLevel');
-  const pdfCanvasContainer = document.getElementById('pdfCanvasContainer');
+// Decodificador seguro de URIs de Workspace
+function decodeWorkspaceUri(uri) {
+  if (!uri) return null;
+  let clean = uri.replace(/^file:\/\/\/?/, '');
+  clean = decodeURIComponent(clean);
+  if (/^[a-zA-Z]:/.test(clean)) {
+    clean = path.normalize(clean);
+  } else if (clean.startsWith('/') && /^[a-zA-Z]:/.test(clean.slice(1))) {
+    clean = path.normalize(clean.slice(1));
+  }
+  return clean;
+}
 
-  // Herramientas de Edición PDF
-  const btnPdfToolSelect = document.getElementById('btnPdfToolSelect');
-  const btnPdfToolText = document.getElementById('btnPdfToolText');
-  const btnPdfToolWhiteout = document.getElementById('btnPdfToolWhiteout');
-  const btnPdfToolRect = document.getElementById('btnPdfToolRect');
-  const btnPdfToolHighlight = document.getElementById('btnPdfToolHighlight');
-  const btnPdfToolSign = document.getElementById('btnPdfToolSign');
-  const pdfSignInput = document.getElementById('pdfSignInput');
-  const pdfFontSizeSelect = document.getElementById('pdfFontSizeSelect');
-  const pdfColorPicker = document.getElementById('pdfColorPicker');
-  const btnPdfDeleteAnnotation = document.getElementById('btnPdfDeleteAnnotation');
+// Obtener proyectos recientes desde la base de datos de Antigravity
+function getRecentWorkspaces() {
+  const recents = [];
+  const seen = new Set();
 
-  // Modal de confirmación
-  const confirmModal = document.getElementById('confirmModal');
-  const modalBtnCancel = document.getElementById('modalBtnCancel');
-  const modalBtnDiscard = document.getElementById('modalBtnDiscard');
-  const modalBtnSave = document.getElementById('modalBtnSave');
+  // 1. Agregar el workspace manual actual si existe
+  if (manualUserWorkspace && fs.existsSync(manualUserWorkspace)) {
+    recents.push({
+      path: manualUserWorkspace,
+      name: path.basename(manualUserWorkspace) || manualUserWorkspace
+    });
+    seen.add(manualUserWorkspace.toLowerCase());
+  }
 
-  // Barra de estado
-  const saveStatusIndicator = document.getElementById('saveStatusIndicator');
-  const editorStatsLabel = document.getElementById('editorStatsLabel');
-  const themeIndicator = document.getElementById('themeIndicator');
-
-  // Estado local
-  let currentFile = null;
-  let originalContent = '';
-  let isDirty = false;
-  let allFiles = [];
-  let workspaceTree = [];
-  let currentWorkspacePath = '';
-  const expandedFolders = new Set();
-  let defaultFoldersInitialized = false;
-  let currentViewMode = 'empty'; // 'empty' | 'code' | 'preview' | 'markdown' | 'pdf'
-  let pendingFileToLoad = null;
-  let currentWorkspaceName = 'mysterious-fermi';
-
-  // Estado de edición de documentos PDF
-  let pdfRawBytes = null;
-  let currentPagePdfWidth = 612;
-  let currentPagePdfHeight = 792;
-  let currentPdfTool = 'select'; // 'select' | 'text' | 'whiteout' | 'rect' | 'highlight' | 'sign'
-  let annotationsByPage = {}; // { [pageNum]: Array<Annotation> }
-  let deletedBoxesByPage = {}; // { [pageNum]: Array<Box> }
-  let currentRenderTask = null;
-  let selectedAnnotation = null;
-  let isDrawingPdfBox = false;
-  let drawBoxStart = { x: 0, y: 0 };
-  let tempDrawBoxEl = null;
-  let isDraggingAnnotation = false;
-  let dragStartInfo = null;
-  let isResizingAnnotation = false;
-  let resizeStartInfo = null;
-
-  // Inicializar CodeMirror 6
-  function initCodeMirror() {
-    if (!window.CodeMirror6 || cmView) return;
+  // 2. Consultar conversation_summaries.db
+  if (DatabaseSync) {
     try {
-      cmView = window.CodeMirror6.createEditor({
-        parent: cmEditorMount,
-        doc: '',
-        ext: '.txt',
-        onChange: (newDoc) => {
-          setDirty(newDoc !== originalContent);
-          updateStats();
-        },
-        onSave: () => {
-          saveCurrentFile();
+      const dbPath = path.join(os.homedir(), '.gemini', 'antigravity', 'conversation_summaries.db');
+      if (fs.existsSync(dbPath)) {
+        const db = new DatabaseSync(dbPath, { open: true, readOnly: true });
+        const rows = db.prepare('SELECT DISTINCT workspace_uris FROM conversation_summaries ORDER BY last_modified_time DESC LIMIT 25').all();
+        db.close();
+        for (const row of rows) {
+          try {
+            const uris = JSON.parse(row.workspace_uris);
+            for (const u of uris) {
+              const decoded = decodeWorkspaceUri(u);
+              if (decoded && fs.existsSync(decoded)) {
+                const norm = path.resolve(decoded);
+                const normKey = norm.toLowerCase();
+                if (!seen.has(normKey)) {
+                  seen.add(normKey);
+                  recents.push({
+                    path: norm,
+                    name: path.basename(norm) || norm
+                  });
+                }
+              }
+            }
+          } catch (_) {}
         }
-      });
+      }
     } catch (err) {
-      console.error('[Workspace Studio] Error al inicializar CodeMirror 6:', err);
+      console.warn('[Workspace Studio] No se pudo leer conversation_summaries.db:', err.message);
     }
   }
 
-  // Estado PDF.js
-  let pdfDoc = null;
-  let currentPdfPage = 1;
-  let pdfScale = 1.0;
-  let isRenderingPdf = false;
+  return recents;
+}
 
-  if (window.pdfjsLib) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
+// Detección dinámica e inteligente del espacio de trabajo activo (Workspace)
+function getActiveWorkspace() {
+  // 1. Workspace configurado manualmente en la sesión en memoria
+  if (manualUserWorkspace && fs.existsSync(manualUserWorkspace)) {
+    return path.resolve(manualUserWorkspace);
   }
 
-  // ==========================================================
-  // BIBLIOTECA DE ICONOS OFICIALES DE SETI UI & ANTIGRAVITY
-  // Basado en vs-seti-icon-theme y la fuente seti.woff
-  // ==========================================================
-  function getSetiIconHtml(filename, ext) {
-    const fn = (filename || '').toLowerCase();
-    const e = (ext || (filename ? '.' + filename.split('.').pop() : '')).toLowerCase();
+  // 2. Workspace persistido previamente en active_workspace.json
+  const configPath = getActiveWorkspaceConfigPath();
+  if (fs.existsSync(configPath)) {
+    try {
+      const raw = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      if (raw && raw.workspace && fs.existsSync(raw.workspace)) {
+        manualUserWorkspace = path.resolve(raw.workspace);
+        return manualUserWorkspace;
+      }
+    } catch (_) {}
+  }
 
-    // 1. Coincidencias específicas por nombre de archivo
-    if (fn === 'readme.md' || fn === 'readme.txt' || fn === 'readme') {
-      return '<span class="seti-icon" style="color: #519aba;">\uE04D</span>'; // _info
-    }
-    if (fn === 'changelog.md' || fn === 'changelog.txt' || fn === 'changelog') {
-      return '<span class="seti-icon" style="color: #519aba;">\uE012</span>'; // _clock
-    }
-    if (fn.startsWith('license') || fn.startsWith('licence')) {
-      return '<span class="seti-icon" style="color: #cbcb41;">\uE05A</span>'; // _license
-    }
-    if (fn === 'package.json' || fn === 'tsconfig.json') {
-      return '<span class="seti-icon" style="color: #cbcb41;">\uE055</span>'; // _json
-    }
-    if (fn === '.gitignore' || fn === '.git') {
-      return '<span class="seti-icon" style="color: #e37933;">\uE034</span>'; // _git
-    }
+  // 3. Variables de entorno explícitas
+  const envWorkspace = process.env.ANTIGRAVITY_WORKSPACE_ROOT || process.env.WORKSPACE_ROOT;
+  if (envWorkspace && fs.existsSync(envWorkspace)) {
+    return path.resolve(envWorkspace);
+  }
 
-    // 2. Coincidencias por extensión (vs-seti-icon-theme oficial)
-    switch (e) {
-      case '.html':
-      case '.htm':
-        return '<span class="seti-icon" style="color: #e37933;">\uE048</span>'; // _html_3 (<> naranja oficial Antigravity)
-      case '.css':
-      case '.scss':
-      case '.less':
-        return '<span class="seti-icon" style="color: #519aba;">\uE01D</span>'; // _css (azul)
-      case '.js':
-      case '.mjs':
-      case '.cjs':
-        return '<span class="seti-icon" style="color: #cbcb41;">\uE051</span>'; // _javascript (amarillo)
-      case '.ts':
-        return '<span class="seti-icon" style="color: #519aba;">\uE099</span>'; // _typescript
-      case '.py':
-        return '<span class="seti-icon" style="color: #519aba;">\uE07B</span>'; // _python (azul serpiente)
-      case '.pdf':
-        return '<span class="seti-icon" style="color: #cc3e44;">\uE06D</span>'; // _pdf (rojo)
-      case '.json':
-        return '<span class="seti-icon" style="color: #cbcb41;">\uE055</span>'; // _json
-      case '.md':
-      case '.markdown':
-        return '<span class="seti-icon" style="color: #519aba;">\uE060</span>'; // _markdown
-      case '.svg':
-        return '<span class="seti-icon" style="color: #a074c4;">\uE091</span>'; // _svg
-      case '.png':
-      case '.jpg':
-      case '.jpeg':
-      case '.gif':
-      case '.webp':
-      case '.ico':
-      case '.bmp':
-        return '<span class="seti-icon" style="color: #a074c4;">\uE04C</span>'; // _image (morado)
-      case '.zip':
-      case '.tar':
-      case '.gz':
-      case '.7z':
-      case '.rar':
-        return '<span class="seti-icon" style="color: #6d8086;">\uE0A9</span>'; // _zip_1
-      case '.xml':
-        return '<span class="seti-icon" style="color: #e37933;">\uE0A5</span>'; // _xml
-      case '.yaml':
-      case '.yml':
-        return '<span class="seti-icon" style="color: #a074c4;">\uE0A7</span>'; // _yml
-      case '.sh':
-      case '.bash':
-      case '.zsh':
-        return '<span class="seti-icon" style="color: #8dc149;">\uE089</span>'; // _shell
-      case '.sql':
-        return '<span class="seti-icon" style="color: #f55385;">\uE022</span>'; // _db
-      case '.txt':
-      case '.log':
-      case '.conf':
-      case '.ini':
-        return '<span class="seti-icon" style="color: #6d8086;">\uE019</span>'; // _config
-      default:
-        return '<i class="codicon codicon-file" style="color: #d4d7d6;"></i>';
+  // 4. Proyecto activo de Antigravity según ANTIGRAVITY_PROJECT_ID
+  const projectId = process.env.ANTIGRAVITY_PROJECT_ID;
+  if (DatabaseSync) {
+    try {
+      const dbPath = path.join(os.homedir(), '.gemini', 'antigravity', 'conversation_summaries.db');
+      if (fs.existsSync(dbPath)) {
+        const db = new DatabaseSync(dbPath, { open: true, readOnly: true });
+        
+        if (projectId) {
+          const row = db.prepare('SELECT workspace_uris FROM conversation_summaries WHERE project_id = ? ORDER BY last_modified_time DESC LIMIT 1').get(projectId);
+          if (row && row.workspace_uris) {
+            const uris = JSON.parse(row.workspace_uris);
+            if (uris.length > 0) {
+              const decoded = decodeWorkspaceUri(uris[0]);
+              if (decoded && fs.existsSync(decoded)) {
+                db.close();
+                return path.resolve(decoded);
+              }
+            }
+          }
+        }
+
+        // Si no hay project_id específico, tomar el último workspace utilizado en Antigravity
+        const latestRow = db.prepare('SELECT workspace_uris FROM conversation_summaries ORDER BY last_modified_time DESC LIMIT 1').get();
+        db.close();
+        if (latestRow && latestRow.workspace_uris) {
+          const uris = JSON.parse(latestRow.workspace_uris);
+          if (uris.length > 0) {
+            const decoded = decodeWorkspaceUri(uris[0]);
+            if (decoded && fs.existsSync(decoded)) {
+              return path.resolve(decoded);
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[Workspace Studio] Advertencia al consultar workspace en SQLite:', err.message);
     }
   }
 
-  // ==========================================================
-  // RENDERIZADO DEL NOMBRE DEL ARCHIVO EN CABECERA (SOLO NOMBRE E ICONO)
-  // ==========================================================
-  function updateBreadcrumbRoute(fileItem) {
-    if (!fileItem) {
-      breadcrumbContent.innerHTML = '<span class="path-filename">Ningún archivo abierto</span>';
-      breadcrumbDisplay.setAttribute('data-tooltip', 'Ningún archivo abierto');
-      dirtyIndicator.style.display = 'none';
-      btnCloseFile.style.display = 'none';
-      btnSave.style.display = 'none';
-      fileHeaderDivider.style.display = 'none';
-      return;
-    }
-
-    const fullPath = fileItem.fullPath || '';
-    const iconHtml = getSetiIconHtml(fileItem.name, fileItem.ext);
-    
-    // Solo el icono de Seti y el nombre del archivo activo
-    breadcrumbContent.innerHTML = `
-      <span class="file-icon-slot">${iconHtml}</span>
-      <span class="path-filename">${fileItem.name}</span>
-    `;
-
-    breadcrumbDisplay.setAttribute('data-tooltip', fullPath);
-    btnCloseFile.style.display = 'flex';
-    fileHeaderDivider.style.display = 'block';
+  // 5. Directorio de trabajo actual del proceso (si no es interno de antigravity/gemini)
+  const current = path.resolve(process.cwd());
+  const lower = current.toLowerCase();
+  if (!lower.includes('.gemini') && !lower.includes('plugins') && !lower.includes('sidecars')) {
+    return current;
   }
 
-  // ==========================================================
-  // ÁRBOL JERÁRQUICO DE CARPETAS Y ARCHIVOS (TOGGLE SIDEBAR)
-  // ==========================================================
-  function renderTreeNode(node, container, level = 0) {
-    const isFolder = node.type === 'folder';
-    const nodeEl = document.createElement('div');
-    nodeEl.className = 'tree-node';
+  // 6. Fallback a directorio de proyectos de Antigravity
+  const candidateBase = path.join(os.homedir(), 'antigravity');
+  if (fs.existsSync(candidateBase)) return candidateBase;
 
-    const rowEl = document.createElement('div');
-    rowEl.className = 'tree-row' + (isFolder ? ' tree-folder' : ' tree-file');
-    rowEl.style.paddingLeft = `${6 + level * 12}px`;
+  // 7. Fallback general al home
+  return os.homedir();
+}
 
-    if (!isFolder && currentFile && currentFile.fullPath === node.fullPath) {
-      rowEl.classList.add('active');
-    }
+// Escanear árbol jerárquico de carpetas y subcarpetas recursivo (estilo openFile)
+function scanWorkspaceTree(dir, baseDir = dir) {
+  try {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    // Ordenar: primero carpetas alfabéticamente, luego archivos alfabéticamente
+    entries.sort((a, b) => {
+      if (a.isDirectory() && !b.isDirectory()) return -1;
+      if (!a.isDirectory() && b.isDirectory()) return 1;
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    });
 
-    if (isFolder) {
-      const isExpanded = expandedFolders.has(node.fullPath);
-      const folderIcon = document.createElement('span');
-      folderIcon.className = 'tree-icon tree-icon-folder';
-      folderIcon.innerHTML = `<i class="codicon ${isExpanded ? 'codicon-folder-opened' : 'codicon-folder'}"></i>`;
+    const items = [];
+    for (const entry of entries) {
+      if (HEAVY_IGNORED_DIRS.has(entry.name)) continue;
 
-      const label = document.createElement('span');
-      label.className = 'tree-label';
-      label.textContent = node.name;
-      label.title = node.fullPath;
+      const fullPath = path.join(dir, entry.name);
+      const relPath = path.relative(baseDir, fullPath).replace(/\\/g, '/');
 
-      rowEl.appendChild(folderIcon);
-      rowEl.appendChild(label);
-
-      const childrenContainer = document.createElement('div');
-      childrenContainer.className = 'tree-children' + (isExpanded ? '' : ' collapsed');
-
-      if (Array.isArray(node.children) && node.children.length > 0) {
-        node.children.forEach(child => {
-          renderTreeNode(child, childrenContainer, level + 1);
+      if (entry.isDirectory()) {
+        const children = scanWorkspaceTree(fullPath, baseDir);
+        items.push({
+          type: 'folder',
+          name: entry.name,
+          relPath: relPath,
+          fullPath: fullPath,
+          children: children
         });
-      }
-
-      rowEl.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (expandedFolders.has(node.fullPath)) {
-          expandedFolders.delete(node.fullPath);
-        } else {
-          expandedFolders.add(node.fullPath);
-        }
-        renderFileExplorer();
-      });
-
-      nodeEl.appendChild(rowEl);
-      nodeEl.appendChild(childrenContainer);
-    } else {
-      const fileIcon = document.createElement('span');
-      fileIcon.className = 'tree-icon';
-      fileIcon.innerHTML = getSetiIconHtml(node.name, node.ext);
-
-      const label = document.createElement('span');
-      label.className = 'tree-label';
-      label.textContent = node.name;
-      label.title = node.fullPath;
-
-      rowEl.appendChild(fileIcon);
-      rowEl.appendChild(label);
-
-      rowEl.addEventListener('click', (e) => {
-        e.stopPropagation();
-        requestLoadFile(node);
-      });
-
-      nodeEl.appendChild(rowEl);
-    }
-
-    container.appendChild(nodeEl);
-  }
-
-  function renderFileExplorer() {
-    explorerFileList.innerHTML = '';
-
-    const rootFullPath = currentWorkspacePath || 'root';
-    const isRootExpanded = expandedFolders.has(rootFullPath);
-
-    const rootNode = document.createElement('div');
-    rootNode.className = 'tree-node';
-
-    const rootRow = document.createElement('div');
-    rootRow.className = 'tree-row tree-folder';
-    rootRow.style.paddingLeft = '6px';
-
-    const rootFolderIcon = document.createElement('span');
-    rootFolderIcon.className = 'tree-icon tree-icon-folder';
-    rootFolderIcon.innerHTML = `<i class="codicon ${isRootExpanded ? 'codicon-folder-opened' : 'codicon-folder'}"></i>`;
-
-    const rootLabel = document.createElement('span');
-    rootLabel.className = 'tree-label';
-    rootLabel.textContent = currentWorkspaceName;
-    rootLabel.title = currentWorkspacePath;
-
-    rootRow.appendChild(rootFolderIcon);
-    rootRow.appendChild(rootLabel);
-
-    const rootChildren = document.createElement('div');
-    rootChildren.className = 'tree-children' + (isRootExpanded ? '' : ' collapsed');
-
-    if (workspaceTree.length === 0) {
-      rootChildren.innerHTML = '<div style="padding: 6px 18px; font-size: 11px; color: var(--text-muted);">Sin archivos</div>';
-    } else {
-      workspaceTree.forEach(node => {
-        renderTreeNode(node, rootChildren, 1);
-      });
-    }
-
-    rootRow.addEventListener('click', () => {
-      if (expandedFolders.has(rootFullPath)) {
-        expandedFolders.delete(rootFullPath);
-      } else {
-        expandedFolders.add(rootFullPath);
-      }
-      renderFileExplorer();
-    });
-
-    rootNode.appendChild(rootRow);
-    rootNode.appendChild(rootChildren);
-    explorerFileList.appendChild(rootNode);
-  }
-
-  // Alternar visibilidad del panel lateral de archivos
-  btnToggleExplorer.addEventListener('click', () => {
-    const isCollapsed = workspaceExplorerSidebar.classList.toggle('collapsed');
-    btnToggleExplorer.classList.toggle('active', !isCollapsed);
-  });
-
-  // Mapa de extensiones para Prism
-  const PRISM_LANG_MAP = {
-    '.html': 'language-markup',
-    '.htm': 'language-markup',
-    '.svg': 'language-markup',
-    '.css': 'language-css',
-    '.js': 'language-javascript',
-    '.json': 'language-json',
-    '.py': 'language-python',
-    '.md': 'language-markdown',
-    '.txt': 'language-none'
-  };
-
-  // ==========================================================
-  // SINCRONIZACIÓN DE TEMA
-  // ==========================================================
-  // ==========================================================
-  // GESTIÓN DE ESTADÍSTICAS Y TEMA
-  // ==========================================================
-  function updateThemeDisplay() {
-    const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    themeIndicator.textContent = isDark ? 'Tema: Oscuro (Antigravity)' : 'Tema: Claro (Antigravity)';
-  }
-
-  if (window.matchMedia) {
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateThemeDisplay);
-  }
-  updateThemeDisplay();
-
-  function updateStats() {
-    if (currentViewMode === 'pdf') {
-      editorStatsLabel.textContent = `Documento PDF (Pág. ${currentPdfPage}/${pdfDoc ? pdfDoc.numPages : 1})`;
-      return;
-    }
-    if (currentViewMode === 'empty') {
-      editorStatsLabel.textContent = 'Sin documento activo';
-      return;
-    }
-    const text = cmView ? window.CodeMirror6.getEditorDoc(cmView) : (originalContent || '');
-    const lines = text ? text.split('\n').length : 0;
-    const chars = text ? text.length : 0;
-    editorStatsLabel.textContent = `Líneas: ${lines} | Caracteres: ${chars}`;
-  }
-
-  // ==========================================================
-  // CARGA Y EXPLORACIÓN DE ARCHIVOS
-  // ==========================================================
-  async function loadFiles() {
-    try {
-      const res = await fetch('/api/files');
-      const data = await res.json();
-      allFiles = data.files || [];
-      workspaceTree = data.tree || [];
-
-      if (data.workspace) {
-        currentWorkspacePath = data.workspace;
-        currentWorkspaceName = data.rootName || 'mysterious-fermi';
-        explorerTitle.textContent = 'Workspace ▾';
-      }
-
-      // Por defecto, solo abrir la raíz del workspace (carpetas y subcarpetas inician cerradas)
-      if (!defaultFoldersInitialized) {
-        expandedFolders.clear();
-        expandedFolders.add(currentWorkspacePath);
-        defaultFoldersInitialized = true;
-      }
-
-      renderFileExplorer();
-
-      // Si no hay archivo abierto pero hay archivos disponibles, abrir el primero
-      if (!currentFile && allFiles.length > 0) {
-        executeLoadFile(allFiles[0]);
-      }
-    } catch (err) {
-      console.error('[Workspace Studio] Error al cargar lista de archivos:', err);
-    }
-  }
-
-  // Cerrar documento actual y limpiar interfaz
-  function closeDocument() {
-    currentFile = null;
-    originalContent = '';
-    setDirty(false);
-    
-    if (cmView && window.CodeMirror6) {
-      window.CodeMirror6.setEditorDoc(cmView, '');
-    }
-
-    previewFrame.src = 'about:blank';
-    markdownPreviewBody.innerHTML = '';
-    pdfDoc = null;
-    pdfRawBytes = null;
-    annotationsByPage = {};
-    deletedBoxesByPage = {};
-    selectedAnnotation = null;
-    if (currentRenderTask) {
-      try { currentRenderTask.cancel(); } catch (_) {}
-      currentRenderTask = null;
-    }
-    if (pdfAnnotationLayer) pdfAnnotationLayer.innerHTML = '';
-
-    btnToggleView.style.display = 'none';
-    btnSave.style.display = 'none';
-    btnSearch.style.display = 'none';
-    btnCopyContent.style.display = 'none';
-    btnCopyPath.style.display = 'none';
-    btnShowInExplorer.style.display = 'none';
-    btnFormatTable.style.display = 'none';
-    actionSubDivider.style.display = 'none';
-    closeSearch();
-
-    updateBreadcrumbRoute(null);
-    renderFileExplorer();
-    setMode('empty');
-    updateStats();
-  }
-
-  // Notificación Toast flotante
-  let toastTimeout = null;
-  function showToast(message, duration = 2200) {
-    if (!studioToast) return;
-    if (toastTimeout) clearTimeout(toastTimeout);
-    studioToast.textContent = message;
-    studioToast.style.display = 'block';
-    toastTimeout = setTimeout(() => {
-      studioToast.style.display = 'none';
-      toastTimeout = null;
-    }, duration);
-  }
-
-  // Funciones de acción rápida de cabecera
-  btnCopyContent.addEventListener('click', async () => {
-    if (!currentFile) return;
-    try {
-      const text = currentFile.ext === '.pdf' 
-        ? currentFile.fullPath 
-        : (cmView ? window.CodeMirror6.getEditorDoc(cmView) : originalContent);
-      await navigator.clipboard.writeText(text);
-      showToast('✓ Contenido copiado al portapapeles');
-    } catch (_) {
-      showToast('No se pudo acceder al portapapeles');
-    }
-  });
-
-  btnCopyPath.addEventListener('click', async () => {
-    if (!currentFile) return;
-    try {
-      await navigator.clipboard.writeText(currentFile.fullPath);
-      showToast('✓ Ruta copiada al portapapeles');
-    } catch (_) {
-      showToast('No se pudo acceder al portapapeles');
-    }
-  });
-
-  btnShowInExplorer.addEventListener('click', async () => {
-    if (!currentFile) return;
-    try {
-      const res = await fetch(`/api/reveal?path=${encodeURIComponent(currentFile.fullPath)}`);
-      if (res.ok) {
-        showToast('✓ Abierto en el Explorador de archivos');
-      } else {
-        showToast('Ubicación: ' + currentFile.fullPath);
-      }
-    } catch (_) {
-      showToast('Ubicación: ' + currentFile.fullPath);
-    }
-  });
-
-  // Botón de Formatear / Insertar Tabla Markdown
-  btnFormatTable.addEventListener('click', () => {
-    if (!cmView || !window.MarkdownTableEditor) return;
-    const success = window.MarkdownTableEditor.formatCurrentTableInEditor(cmView);
-    if (success) {
-      showToast('✓ Tabla Markdown formateada');
-    } else {
-      window.MarkdownTableEditor.insertSampleTable(cmView);
-      showToast('✓ Plantilla de tabla Markdown insertada');
-    }
-  });
-
-  // Funciones de búsqueda flotante
-  let searchMatches = [];
-  let currentMatchIndex = -1;
-
-  function openSearch() {
-    if (!currentFile || currentFile.ext === '.pdf') return;
-    editorSearchBox.style.display = 'flex';
-    searchInput.focus();
-    searchInput.select();
-    executeSearch();
-  }
-
-  function closeSearch() {
-    editorSearchBox.style.display = 'none';
-    searchInput.value = '';
-    searchMatchesCount.textContent = '0/0';
-    searchMatches = [];
-    currentMatchIndex = -1;
-    if (cmView) cmView.focus();
-  }
-
-  btnSearch.addEventListener('click', () => {
-    if (editorSearchBox.style.display === 'none') {
-      openSearch();
-    } else {
-      closeSearch();
-    }
-  });
-
-  btnCloseSearch.addEventListener('click', closeSearch);
-
-  function executeSearch() {
-    const query = searchInput.value;
-    if (!query) {
-      searchMatchesCount.textContent = '0/0';
-      searchMatches = [];
-      currentMatchIndex = -1;
-      return;
-    }
-
-    const content = cmView ? window.CodeMirror6.getEditorDoc(cmView) : (originalContent || '');
-    const lowerContent = content.toLowerCase();
-    const lowerQuery = query.toLowerCase();
-    searchMatches = [];
-
-    let pos = 0;
-    while ((pos = lowerContent.indexOf(lowerQuery, pos)) !== -1) {
-      searchMatches.push(pos);
-      pos += query.length;
-    }
-
-    if (searchMatches.length > 0) {
-      currentMatchIndex = 0;
-      searchMatchesCount.textContent = `1/${searchMatches.length}`;
-      highlightMatch(currentMatchIndex);
-    } else {
-      currentMatchIndex = -1;
-      searchMatchesCount.textContent = '0/0';
-    }
-  }
-
-  function highlightMatch(idx) {
-    if (idx < 0 || idx >= searchMatches.length || !cmView) return;
-    const pos = searchMatches[idx];
-    const len = searchInput.value.length;
-    cmView.focus();
-    cmView.dispatch({
-      selection: { anchor: pos, head: pos + len },
-      scrollIntoView: true
-    });
-  }
-
-  function nextMatch() {
-    if (searchMatches.length === 0) return;
-    currentMatchIndex = (currentMatchIndex + 1) % searchMatches.length;
-    searchMatchesCount.textContent = `${currentMatchIndex + 1}/${searchMatches.length}`;
-    highlightMatch(currentMatchIndex);
-  }
-
-  function prevMatch() {
-    if (searchMatches.length === 0) return;
-    currentMatchIndex = (currentMatchIndex - 1 + searchMatches.length) % searchMatches.length;
-    searchMatchesCount.textContent = `${currentMatchIndex + 1}/${searchMatches.length}`;
-    highlightMatch(currentMatchIndex);
-  }
-
-  searchInput.addEventListener('input', executeSearch);
-  searchInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (e.shiftKey) prevMatch();
-      else nextMatch();
-    } else if (e.key === 'Escape') {
-      closeSearch();
-    }
-  });
-
-  btnSearchNext.addEventListener('click', nextMatch);
-  btnSearchPrev.addEventListener('click', prevMatch);
-
-  // Solicitar cargar un archivo verificando cambios pendientes
-  function requestLoadFile(fileItem) {
-    if (isDirty) {
-      pendingFileToLoad = fileItem;
-      confirmModal.style.display = 'flex';
-      return;
-    }
-    executeLoadFile(fileItem);
-  }
-
-  // Cargar efectivamente el archivo
-  async function executeLoadFile(fileItem) {
-    if (!fileItem) {
-      closeDocument();
-      return;
-    }
-
-    currentFile = fileItem;
-    setDirty(false);
-    updateBreadcrumbRoute(fileItem);
-    renderFileExplorer();
-
-    const ext = (fileItem.ext || '').toLowerCase();
-    const isMarkdown = (ext === '.md' || ext === '.markdown');
-    const isHtml = (ext === '.html' || ext === '.htm');
-
-    // Mostrar acciones horizontales
-    btnCopyContent.style.display = 'flex';
-    btnCopyPath.style.display = 'flex';
-    btnShowInExplorer.style.display = 'flex';
-    actionSubDivider.style.display = 'block';
-
-    // Botón de formateo de tablas visible solo en Markdown
-    btnFormatTable.style.display = isMarkdown ? 'flex' : 'none';
-
-    // 1. Caso: Documento PDF
-    if (ext === '.pdf') {
-      btnSave.style.display = 'flex';
-      btnToggleView.style.display = 'none';
-      btnSearch.style.display = 'none';
-      closeSearch();
-      setMode('pdf');
-      loadPdfDocument(fileItem.fullPath);
-      return;
-    }
-
-    // 2. Caso: Archivo de texto/código (HTML, CSS, JS, PY, JSON, MD, etc.)
-    btnSave.style.display = 'flex';
-    btnToggleView.style.display = (isHtml || isMarkdown) ? 'flex' : 'none';
-    btnSearch.style.display = 'flex';
-
-    try {
-      const res = await fetch(`/api/file?path=${encodeURIComponent(fileItem.fullPath)}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-
-      originalContent = data.content;
-
-      // Inicializar CodeMirror 6 si no existe
-      if (!cmView) initCodeMirror();
-      if (cmView && window.CodeMirror6) {
-        window.CodeMirror6.setEditorLanguage(cmView, fileItem.ext);
-        window.CodeMirror6.setEditorDoc(cmView, data.content);
-      }
-
-      if (currentViewMode === 'preview' && isHtml) {
-        renderLivePreview();
-      } else if (currentViewMode === 'markdown' && isMarkdown) {
-        renderMarkdownPreview();
-      } else {
-        setMode('code');
-      }
-    } catch (err) {
-      console.error('[Workspace Studio] Error al leer archivo:', err);
-      alert('Error al leer el archivo: ' + err.message);
-    }
-  }
-
-  // ==========================================================
-  // RENDERIZADOR PDF NATIVO CON PDF.JS Y SUITE DE EDICIÓN
-  // ==========================================================
-  function setPdfTool(tool) {
-    currentPdfTool = tool;
-    const toolBtns = [
-      { btn: btnPdfToolSelect, name: 'select' },
-      { btn: btnPdfToolText, name: 'text' },
-      { btn: btnPdfToolWhiteout, name: 'whiteout' },
-      { btn: btnPdfToolRect, name: 'rect' },
-      { btn: btnPdfToolHighlight, name: 'highlight' },
-      { btn: btnPdfToolSign, name: 'sign' }
-    ];
-    toolBtns.forEach(item => {
-      if (item.btn) item.btn.classList.toggle('active', item.name === tool);
-    });
-
-    if (pdfAnnotationLayer) {
-      pdfAnnotationLayer.className = `pdf-annotation-layer tool-${tool}`;
-    }
-
-    if (tool === 'sign') {
-      pdfSignInput.click();
-    } else if (tool !== 'select') {
-      selectedAnnotation = null;
-      renderPdfAnnotations();
-    }
-  }
-
-  btnPdfToolSelect.addEventListener('click', () => setPdfTool('select'));
-  btnPdfToolText.addEventListener('click', () => setPdfTool('text'));
-  btnPdfToolWhiteout.addEventListener('click', () => setPdfTool('whiteout'));
-  btnPdfToolRect.addEventListener('click', () => setPdfTool('rect'));
-  btnPdfToolHighlight.addEventListener('click', () => setPdfTool('highlight'));
-  btnPdfToolSign.addEventListener('click', () => setPdfTool('sign'));
-
-  async function loadPdfDocument(fullPath) {
-    if (!window.pdfjsLib) {
-      console.error('[Workspace Studio] pdfjsLib no está cargado');
-      return;
-    }
-
-    try {
-      editorStatsLabel.textContent = 'Cargando documento PDF...';
-      const pdfUrl = `/api/file?path=${encodeURIComponent(fullPath)}&raw=1`;
-      
-      const res = await fetch(pdfUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      pdfRawBytes = await res.arrayBuffer();
-
-      annotationsByPage = {};
-      deletedBoxesByPage = {};
-      selectedAnnotation = null;
-      setPdfTool('select');
-
-      // Recuperar metadatos de anotaciones editables previas si existen en el PDF
-      if (window.PDFLib) {
+      } else if (entry.isFile()) {
+        const ext = path.extname(entry.name).toLowerCase();
+        let size = 0;
+        let mtime = 0;
         try {
-          const metaDoc = await PDFLib.PDFDocument.load(pdfRawBytes);
-          const subj = metaDoc.getSubject();
-          if (subj && subj.startsWith('WORKSPACE_STUDIO_META:')) {
-            const rawJson = subj.slice('WORKSPACE_STUDIO_META:'.length);
-            annotationsByPage = JSON.parse(rawJson) || {};
-          }
+          const stats = fs.statSync(fullPath);
+          size = stats.size;
+          mtime = stats.mtimeMs;
         } catch (_) {}
+
+        items.push({
+          type: 'file',
+          name: entry.name,
+          relPath: relPath,
+          fullPath: fullPath,
+          ext: ext,
+          size: size,
+          mtime: mtime
+        });
       }
+    }
+    return items;
+  } catch (err) {
+    console.error('[Workspace Studio] Error al escanear árbol de directorio:', err.message);
+    return [];
+  }
+}
 
-      if (currentRenderTask) {
-        try { currentRenderTask.cancel(); } catch (_) {}
-        currentRenderTask = null;
-      }
-
-      const loadingTask = pdfjsLib.getDocument({
-        data: new Uint8Array(pdfRawBytes.slice(0)),
-        cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
-        cMapPacked: true
-      });
-
-      pdfDoc = await loadingTask.promise;
-      pdfPageCount.textContent = pdfDoc.numPages;
-      currentPdfPage = 1;
-      pdfScale = 1.0;
-      updatePdfZoomDisplay();
-
-      renderPdfPage(currentPdfPage);
-    } catch (err) {
-      console.error('[Workspace Studio] Error al renderizar PDF:', err);
-      editorStatsLabel.textContent = 'Error al abrir PDF';
+// Aplanar árbol a lista plana para compatibilidad con búsquedas y referencias
+function flattenTree(tree, result = []) {
+  for (const node of tree) {
+    if (node.type === 'file') {
+      result.push(node);
+    } else if (node.type === 'folder' && Array.isArray(node.children)) {
+      flattenTree(node.children, result);
     }
   }
+  return result;
+}
 
-  async function renderPdfPage(pageNumber) {
-    if (!pdfDoc) return;
-    if (currentRenderTask) {
-      try { currentRenderTask.cancel(); } catch (_) {}
-      currentRenderTask = null;
-    }
+// Escanear archivos en el workspace (compatibilidad)
+function scanWorkspaceFiles(dir, baseDir = dir) {
+  const tree = scanWorkspaceTree(dir, baseDir);
+  return flattenTree(tree);
+}
 
-    try {
-      isRenderingPdf = true;
-      const page = await pdfDoc.getPage(pageNumber);
-      const viewport = page.getViewport({ scale: pdfScale });
+// MIME types
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.pdf': 'application/pdf',
+  '.svg': 'image/svg+xml',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+  '.py': 'text/plain; charset=utf-8',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.eot': 'application/vnd.ms-fontobject'
+};
 
-      const unscaledViewport = page.getViewport({ scale: 1.0 });
-      currentPagePdfWidth = unscaledViewport.width;
-      currentPagePdfHeight = unscaledViewport.height;
+// Última marca de tiempo de guardado (para live reload)
+let lastSaveTimestamp = Date.now();
 
-      const context = pdfCanvas.getContext('2d');
-      pdfCanvas.height = viewport.height;
-      pdfCanvas.width = viewport.width;
-      pdfCanvas.style.width = `${viewport.width}px`;
-      pdfCanvas.style.height = `${viewport.height}px`;
+const server = http.createServer((req, res) => {
+  const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+  const pathname = parsedUrl.pathname;
+  const query = Object.fromEntries(parsedUrl.searchParams.entries());
 
-      pdfCanvasWrapper.style.width = `${viewport.width}px`;
-      pdfCanvasWrapper.style.height = `${viewport.height}px`;
-      pdfAnnotationLayer.style.width = `${viewport.width}px`;
-      pdfAnnotationLayer.style.height = `${viewport.height}px`;
+  // Habilitar CORS para integración fluida en Auxiliary Pane
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
-      const renderContext = {
-        canvasContext: context,
-        viewport: viewport
-      };
-
-      currentRenderTask = page.render(renderContext);
-      await currentRenderTask.promise;
-
-      currentPdfPage = pageNumber;
-      pdfPageNum.textContent = pageNumber;
-      pdfPrev.disabled = (pageNumber <= 1);
-      pdfNext.disabled = (pageNumber >= pdfDoc.numPages);
-
-      renderPdfAnnotations();
-      updateStats();
-    } catch (err) {
-      if (err && err.name === 'RenderingCancelledException') {
-        return;
-      }
-      console.error('[Workspace Studio] Error en render de página:', err);
-    } finally {
-      currentRenderTask = null;
-      isRenderingPdf = false;
-    }
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    res.end();
+    return;
   }
 
-  function updatePdfZoomDisplay() {
-    pdfZoomLevel.textContent = `${Math.round(pdfScale * 100)}%`;
+  // API: Espacio de trabajo activo
+  if (pathname === '/api/workspace' && req.method === 'GET') {
+    const ws = getActiveWorkspace();
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ workspace: ws, rootName: path.basename(ws) || 'Workspace' }));
+    return;
   }
 
-  pdfPrev.addEventListener('click', () => {
-    if (currentPdfPage > 1) {
-      renderPdfPage(currentPdfPage - 1);
-    }
-  });
+  // API: Información completa de espacio de trabajo y proyectos recientes
+  if (pathname === '/api/workspace-info' && req.method === 'GET') {
+    const ws = getActiveWorkspace();
+    const recent = getRecentWorkspaces();
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({
+      current: ws,
+      rootName: path.basename(ws) || 'Workspace',
+      recent: recent
+    }));
+    return;
+  }
 
-  pdfNext.addEventListener('click', () => {
-    if (pdfDoc && currentPdfPage < pdfDoc.numPages) {
-      renderPdfPage(currentPdfPage + 1);
-    }
-  });
-
-  pdfZoomIn.addEventListener('click', () => {
-    if (pdfScale < 3.0) {
-      pdfScale += 0.2;
-      updatePdfZoomDisplay();
-      renderPdfPage(currentPdfPage);
-    }
-  });
-
-  pdfZoomOut.addEventListener('click', () => {
-    if (pdfScale > 0.4) {
-      pdfScale -= 0.2;
-      updatePdfZoomDisplay();
-      renderPdfPage(currentPdfPage);
-    }
-  });
-
-  pdfFitWidth.addEventListener('click', () => {
-    if (!pdfDoc) return;
-    pdfDoc.getPage(currentPdfPage).then(page => {
-      const containerWidth = pdfCanvasContainer.clientWidth - 48;
-      const unscaledViewport = page.getViewport({ scale: 1.0 });
-      pdfScale = Math.max(0.4, Math.min(2.5, containerWidth / unscaledViewport.width));
-      updatePdfZoomDisplay();
-      renderPdfPage(currentPdfPage);
-    });
-  });
-
-  // ==========================================================
-  // GESTIÓN DE CAPA DE ANOTACIONES INTERACTIVA (PDF-LIB)
-  // ==========================================================
-  function renderPdfAnnotations() {
-    if (!pdfAnnotationLayer || !pdfCanvas || currentPagePdfWidth <= 0 || currentPagePdfHeight <= 0) return;
-    pdfAnnotationLayer.innerHTML = '';
-
-    const list = annotationsByPage[currentPdfPage] || [];
-    const scaleX = pdfCanvas.width / currentPagePdfWidth;
-    const scaleY = pdfCanvas.height / currentPagePdfHeight;
-
-    btnPdfDeleteAnnotation.style.display = selectedAnnotation ? 'flex' : 'none';
-
-    list.forEach(ann => {
-      const itemEl = document.createElement('div');
-      itemEl.className = `pdf-annotation-item type-${ann.type}`;
-      if (selectedAnnotation === ann) {
-        itemEl.classList.add('selected');
-      }
-
-      const domX = ann.x * scaleX;
-      const domY = ann.y * scaleY;
-      const domW = ann.width * scaleX;
-      const domH = ann.height * scaleY;
-
-      itemEl.style.left = `${domX}px`;
-      itemEl.style.top = `${domY}px`;
-      itemEl.style.width = `${domW}px`;
-      itemEl.style.height = `${domH}px`;
-
-      if (ann.type === 'text') {
-        const textEl = document.createElement('div');
-        textEl.className = 'text-content';
-        textEl.style.fontSize = `${(ann.fontSize || 12) * scaleY}px`;
-        textEl.style.color = ann.color || '#000000';
-        textEl.textContent = ann.text || '';
-        itemEl.appendChild(textEl);
-
-        itemEl.addEventListener('dblclick', (e) => {
-          e.stopPropagation();
-          textEl.contentEditable = 'true';
-          itemEl.classList.add('editing');
-          textEl.focus();
-          const range = document.createRange();
-          range.selectNodeContents(textEl);
-          const sel = window.getSelection();
-          sel.removeAllRanges();
-          sel.addRange(range);
-        });
-
-        textEl.addEventListener('blur', () => {
-          textEl.contentEditable = 'false';
-          itemEl.classList.remove('editing');
-          const newText = textEl.textContent || '';
-          if (ann.text !== newText) {
-            ann.text = newText;
-            const approxW = Math.max(30, (newText.length + 1) * ((ann.fontSize || 12) * 0.65));
-            ann.width = Math.max(ann.width, approxW);
-            setDirty(true);
-            renderPdfAnnotations();
-          }
-        });
-
-        textEl.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            textEl.blur();
-          }
-        });
-      } else if (ann.type === 'rect') {
-        itemEl.style.border = `${Math.max(1, (ann.borderWidth || 2) * scaleY)}px solid ${ann.color || '#e03131'}`;
-      } else if (ann.type === 'highlight') {
-        itemEl.style.backgroundColor = ann.color || '#ffd43b';
-      } else if (ann.type === 'image' && ann.dataUrl) {
-        const img = document.createElement('img');
-        img.src = ann.dataUrl;
-        itemEl.appendChild(img);
-      }
-
-      if (selectedAnnotation === ann) {
-        ['nw', 'ne', 'se', 'sw'].forEach(hName => {
-          const h = document.createElement('div');
-          h.className = `handle handle-${hName}`;
-          h.dataset.handle = hName;
-          itemEl.appendChild(h);
-        });
-      }
-
-      itemEl.addEventListener('mousedown', (e) => {
-        if (e.target.classList.contains('handle')) {
-          handleResizeStart(e, ann, e.target.dataset.handle, itemEl);
+  // API: Cambiar espacio de trabajo activo manualmente
+  if (pathname === '/api/set-workspace' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body);
+        if (!data || !data.path || typeof data.path !== 'string') {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: 'Ruta no proporcionada' }));
           return;
         }
-        if (itemEl.classList.contains('editing')) return;
 
-        e.stopPropagation();
-        selectedAnnotation = ann;
-        if (ann.fontSize) pdfFontSizeSelect.value = String(ann.fontSize);
-        if (ann.color) pdfColorPicker.value = ann.color;
-        renderPdfAnnotations();
-        handleDragStart(e, ann, itemEl);
-      });
+        const candidate = path.resolve(data.path.trim());
+        if (!fs.existsSync(candidate)) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: `La ruta no existe en el sistema: ${candidate}` }));
+          return;
+        }
 
-      pdfAnnotationLayer.appendChild(itemEl);
+        const stat = fs.statSync(candidate);
+        if (!stat.isDirectory()) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: 'La ruta seleccionada debe ser una carpeta o repositorio' }));
+          return;
+        }
+
+        // Actualizar variable en memoria
+        manualUserWorkspace = candidate;
+
+        // Persistir preferencia en active_workspace.json
+        try {
+          const configDir = getPluginDataDir();
+          fs.mkdirSync(configDir, { recursive: true });
+          fs.writeFileSync(getActiveWorkspaceConfigPath(), JSON.stringify({
+            workspace: candidate,
+            updatedAt: new Date().toISOString()
+          }, null, 2), 'utf-8');
+        } catch (e) {
+          console.warn('[Workspace Studio] No se pudo guardar active_workspace.json:', e.message);
+        }
+
+        console.log(`[Workspace Studio] Espacio de trabajo cambiado a: ${candidate}`);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+          success: true,
+          workspace: candidate,
+          rootName: path.basename(candidate) || 'Workspace'
+        }));
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
     });
+    return;
   }
 
-  pdfAnnotationLayer.addEventListener('mousedown', (e) => {
-    if (e.target !== pdfAnnotationLayer) return;
+  // API: Listar archivos y árbol jerárquico de carpetas
+  if (pathname === '/api/files' && req.method === 'GET') {
+    const customDir = query.dir ? path.resolve(query.dir) : getActiveWorkspace();
+    const tree = scanWorkspaceTree(customDir);
+    const rootName = path.basename(customDir) || 'Workspace';
+    const flatFiles = flattenTree(tree);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ 
+      workspace: customDir, 
+      rootName: rootName,
+      tree: tree,
+      files: flatFiles 
+    }));
+    return;
+  }
 
-    if (currentPdfTool === 'select') {
-      selectedAnnotation = null;
-      renderPdfAnnotations();
+  // API: Obtener archivo (contenido de texto o binario)
+  if (pathname === '/api/file' && req.method === 'GET') {
+    const targetPath = query.path;
+    if (!targetPath) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Ruta no especificada' }));
       return;
     }
 
-    const scaleX = pdfCanvas.width / currentPagePdfWidth;
-    const scaleY = pdfCanvas.height / currentPagePdfHeight;
-    const rect = pdfAnnotationLayer.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const clickY = e.clientY - rect.top;
-
-    if (currentPdfTool === 'text') {
-      const fontSize = parseInt(pdfFontSizeSelect.value, 10) || 12;
-      const color = pdfColorPicker.value || '#000000';
-      const ptX = clickX / scaleX;
-      const ptY = clickY / scaleY;
-      const newAnn = {
-        id: 'ann_' + Date.now(),
-        page: currentPdfPage,
-        type: 'text',
-        x: ptX,
-        y: ptY,
-        width: 140,
-        height: Math.max(22, fontSize * 1.6),
-        text: 'Escribe aquí...',
-        fontSize: fontSize,
-        color: color
-      };
-      if (!annotationsByPage[currentPdfPage]) annotationsByPage[currentPdfPage] = [];
-      annotationsByPage[currentPdfPage].push(newAnn);
-      selectedAnnotation = newAnn;
-      setDirty(true);
-      setPdfTool('select');
-      renderPdfAnnotations();
-
-      setTimeout(() => {
-        const items = pdfAnnotationLayer.querySelectorAll('.pdf-annotation-item.type-text');
-        const lastItem = items[items.length - 1];
-        if (lastItem) {
-          const textEl = lastItem.querySelector('.text-content');
-          if (textEl) {
-            textEl.contentEditable = 'true';
-            lastItem.classList.add('editing');
-            textEl.focus();
-            const range = document.createRange();
-            range.selectNodeContents(textEl);
-            const sel = window.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(range);
-          }
-        }
-      }, 50);
+    const resolved = path.isAbsolute(targetPath) ? targetPath : path.resolve(getActiveWorkspace(), targetPath);
+    if (!fs.existsSync(resolved)) {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Archivo no encontrado' }));
       return;
     }
 
-    if (currentPdfTool === 'whiteout' || currentPdfTool === 'rect' || currentPdfTool === 'highlight') {
-      handleDrawBoxStart(e, clickX, clickY, scaleX, scaleY);
+    const ext = path.extname(resolved).toLowerCase();
+    const isRaw = query.raw === '1' || ext === '.pdf';
+
+    if (isRaw) {
+      const mime = MIME_TYPES[ext] || 'application/octet-stream';
+      const stat = fs.statSync(resolved);
+      res.writeHead(200, {
+        'Content-Type': mime,
+        'Content-Length': stat.size,
+        'Content-Disposition': `inline; filename="${encodeURIComponent(path.basename(resolved))}"`
+      });
+      const stream = fs.createReadStream(resolved);
+      stream.pipe(res);
+      return;
     }
-  });
-
-  function handleDrawBoxStart(e, startX, startY, scaleX, scaleY) {
-    e.preventDefault();
-    isDrawingPdfBox = true;
-    drawBoxStart = { x: startX, y: startY };
-
-    tempDrawBoxEl = document.createElement('div');
-    tempDrawBoxEl.className = 'pdf-draw-box';
-    tempDrawBoxEl.style.left = `${startX}px`;
-    tempDrawBoxEl.style.top = `${startY}px`;
-    tempDrawBoxEl.style.width = '0px';
-    tempDrawBoxEl.style.height = '0px';
-    pdfAnnotationLayer.appendChild(tempDrawBoxEl);
-
-    function onMouseMove(moveEvt) {
-      if (!isDrawingPdfBox || !tempDrawBoxEl) return;
-      const rect = pdfAnnotationLayer.getBoundingClientRect();
-      const currX = Math.max(0, Math.min(rect.width, moveEvt.clientX - rect.left));
-      const currY = Math.max(0, Math.min(rect.height, moveEvt.clientY - rect.top));
-
-      const boxX = Math.min(drawBoxStart.x, currX);
-      const boxY = Math.min(drawBoxStart.y, currY);
-      const boxW = Math.abs(currX - drawBoxStart.x);
-      const boxH = Math.abs(currY - drawBoxStart.y);
-
-      tempDrawBoxEl.style.left = `${boxX}px`;
-      tempDrawBoxEl.style.top = `${boxY}px`;
-      tempDrawBoxEl.style.width = `${boxW}px`;
-      tempDrawBoxEl.style.height = `${boxH}px`;
-    }
-
-    function onMouseUp(upEvt) {
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-
-      if (!isDrawingPdfBox || !tempDrawBoxEl) return;
-      isDrawingPdfBox = false;
-
-      const rect = pdfAnnotationLayer.getBoundingClientRect();
-      const currX = Math.max(0, Math.min(rect.width, upEvt.clientX - rect.left));
-      const currY = Math.max(0, Math.min(rect.height, upEvt.clientY - rect.top));
-
-      const boxX = Math.min(drawBoxStart.x, currX);
-      const boxY = Math.min(drawBoxStart.y, currY);
-      const boxW = Math.abs(currX - drawBoxStart.x);
-      const boxH = Math.abs(currY - drawBoxStart.y);
-
-      tempDrawBoxEl.remove();
-      tempDrawBoxEl = null;
-
-      if (boxW > 6 && boxH > 6) {
-        const ptX = boxX / scaleX;
-        const ptY = boxY / scaleY;
-        const ptW = boxW / scaleX;
-        const ptH = boxH / scaleY;
-        const color = pdfColorPicker.value;
-
-        const newAnn = {
-          id: 'ann_' + Date.now(),
-          page: currentPdfPage,
-          type: currentPdfTool,
-          x: ptX,
-          y: ptY,
-          width: ptW,
-          height: ptH,
-          color: color
-        };
-
-        if (!annotationsByPage[currentPdfPage]) annotationsByPage[currentPdfPage] = [];
-        annotationsByPage[currentPdfPage].push(newAnn);
-        selectedAnnotation = newAnn;
-        setDirty(true);
-      }
-
-      setPdfTool('select');
-      renderPdfAnnotations();
-    }
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-  }
-
-  function handleDragStart(e, ann, itemEl) {
-    e.preventDefault();
-    isDraggingAnnotation = true;
-    const scaleX = pdfCanvas.width / currentPagePdfWidth;
-    const scaleY = pdfCanvas.height / currentPagePdfHeight;
-
-    dragStartInfo = {
-      startX: e.clientX,
-      startY: e.clientY,
-      origPtX: ann.x,
-      origPtY: ann.y
-    };
-
-    let lastPtX = ann.x;
-    let lastPtY = ann.y;
-
-    function onMouseMove(moveEvt) {
-      if (!isDraggingAnnotation) return;
-      const deltaX = (moveEvt.clientX - dragStartInfo.startX) / scaleX;
-      const deltaY = (moveEvt.clientY - dragStartInfo.startY) / scaleY;
-
-      lastPtX = Math.max(0, Math.min(currentPagePdfWidth - ann.width, dragStartInfo.origPtX + deltaX));
-      lastPtY = Math.max(0, Math.min(currentPagePdfHeight - ann.height, dragStartInfo.origPtY + deltaY));
-
-      itemEl.style.left = `${lastPtX * scaleX}px`;
-      itemEl.style.top = `${lastPtY * scaleY}px`;
-    }
-
-    function onMouseUp() {
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-      if (!isDraggingAnnotation) return;
-      isDraggingAnnotation = false;
-
-      if (ann.x !== lastPtX || ann.y !== lastPtY) {
-        ann.x = lastPtX;
-        ann.y = lastPtY;
-        setDirty(true);
-      }
-      renderPdfAnnotations();
-    }
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-  }
-
-  function handleResizeStart(e, ann, handle, itemEl) {
-    e.preventDefault();
-    e.stopPropagation();
-    isResizingAnnotation = true;
-    const scaleX = pdfCanvas.width / currentPagePdfWidth;
-    const scaleY = pdfCanvas.height / currentPagePdfHeight;
-
-    resizeStartInfo = {
-      startX: e.clientX,
-      startY: e.clientY,
-      origPtX: ann.x,
-      origPtY: ann.y,
-      origPtW: ann.width,
-      origPtH: ann.height
-    };
-
-    let curX = ann.x;
-    let curY = ann.y;
-    let curW = ann.width;
-    let curH = ann.height;
-
-    function onMouseMove(moveEvt) {
-      if (!isResizingAnnotation) return;
-      const deltaX = (moveEvt.clientX - resizeStartInfo.startX) / scaleX;
-      const deltaY = (moveEvt.clientY - resizeStartInfo.startY) / scaleY;
-
-      if (handle === 'se') {
-        curW = Math.max(15, resizeStartInfo.origPtW + deltaX);
-        curH = Math.max(10, resizeStartInfo.origPtH + deltaY);
-      } else if (handle === 'sw') {
-        const newW = Math.max(15, resizeStartInfo.origPtW - deltaX);
-        curX = resizeStartInfo.origPtX + (resizeStartInfo.origPtW - newW);
-        curW = newW;
-        curH = Math.max(10, resizeStartInfo.origPtH + deltaY);
-      } else if (handle === 'ne') {
-        curW = Math.max(15, resizeStartInfo.origPtW + deltaX);
-        const newH = Math.max(10, resizeStartInfo.origPtH - deltaY);
-        curY = resizeStartInfo.origPtY + (resizeStartInfo.origPtH - newH);
-        curH = newH;
-      } else if (handle === 'nw') {
-        const newW = Math.max(15, resizeStartInfo.origPtW - deltaX);
-        curX = resizeStartInfo.origPtX + (resizeStartInfo.origPtW - newW);
-        curW = newW;
-        const newH = Math.max(10, resizeStartInfo.origPtH - deltaY);
-        curY = resizeStartInfo.origPtY + (resizeStartInfo.origPtH - newH);
-        curH = newH;
-      }
-
-      itemEl.style.left = `${curX * scaleX}px`;
-      itemEl.style.top = `${curY * scaleY}px`;
-      itemEl.style.width = `${curW * scaleX}px`;
-      itemEl.style.height = `${curH * scaleY}px`;
-    }
-
-    function onMouseUp() {
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-      if (!isResizingAnnotation) return;
-      isResizingAnnotation = false;
-
-      ann.x = curX;
-      ann.y = curY;
-      ann.width = curW;
-      ann.height = curH;
-      setDirty(true);
-      renderPdfAnnotations();
-    }
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-  }
-
-  function deleteSelectedPdfAnnotation() {
-    if (!selectedAnnotation) return;
-    const list = annotationsByPage[currentPdfPage] || [];
-    const idx = list.indexOf(selectedAnnotation);
-    if (idx !== -1) {
-      if (selectedAnnotation._savedBox) {
-        if (!deletedBoxesByPage[currentPdfPage]) deletedBoxesByPage[currentPdfPage] = [];
-        deletedBoxesByPage[currentPdfPage].push(selectedAnnotation._savedBox);
-      }
-      list.splice(idx, 1);
-      selectedAnnotation = null;
-      setDirty(true);
-      renderPdfAnnotations();
-      showToast('✓ Elemento eliminado');
-    }
-  }
-
-  btnPdfDeleteAnnotation.addEventListener('click', deleteSelectedPdfAnnotation);
-
-  pdfSignInput.addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (loadEvt) => {
-      const img = new Image();
-      img.onload = () => {
-        const aspect = img.naturalWidth / img.naturalHeight;
-        const width = Math.min(160, currentPagePdfWidth * 0.4);
-        const height = width / aspect;
-        const x = (currentPagePdfWidth - width) / 2;
-        const y = (currentPagePdfHeight - height) / 2;
-
-        const newAnn = {
-          id: 'ann_' + Date.now(),
-          page: currentPdfPage,
-          type: 'image',
-          x: x,
-          y: y,
-          width: width,
-          height: height,
-          dataUrl: loadEvt.target.result,
-          imgType: file.type.includes('png') ? 'png' : 'jpeg'
-        };
-
-        if (!annotationsByPage[currentPdfPage]) annotationsByPage[currentPdfPage] = [];
-        annotationsByPage[currentPdfPage].push(newAnn);
-        selectedAnnotation = newAnn;
-        setDirty(true);
-        setPdfTool('select');
-        renderPdfAnnotations();
-      };
-      img.src = loadEvt.target.result;
-    };
-    reader.readAsDataURL(file);
-    pdfSignInput.value = '';
-  });
-
-  pdfFontSizeSelect.addEventListener('change', () => {
-    if (selectedAnnotation && selectedAnnotation.type === 'text') {
-      selectedAnnotation.fontSize = parseInt(pdfFontSizeSelect.value, 10) || 12;
-      setDirty(true);
-      renderPdfAnnotations();
-    }
-  });
-
-  pdfColorPicker.addEventListener('input', () => {
-    if (selectedAnnotation) {
-      selectedAnnotation.color = pdfColorPicker.value;
-      setDirty(true);
-      renderPdfAnnotations();
-    }
-  });
-
-  // ==========================================================
-  // CAMBIO DINÁMICO DE MODO (CÓDIGO <-> VISTA WEB / MARKDOWN / PDF / EMPTY)
-  // ==========================================================
-  function setMode(mode) {
-    currentViewMode = mode;
-
-    viewEmpty.classList.remove('active');
-    viewCode.classList.remove('active');
-    viewPreview.classList.remove('active');
-    viewMarkdownPreview.classList.remove('active');
-    viewPdf.classList.remove('active');
-    btnToggleView.classList.remove('active-preview');
-
-    const ext = currentFile ? (currentFile.ext || '').toLowerCase() : '';
-    const isMarkdown = (ext === '.md' || ext === '.markdown');
-
-    if (mode === 'empty') {
-      viewEmpty.classList.add('active');
-    } else if (mode === 'code') {
-      viewCode.classList.add('active');
-      btnToggleView.setAttribute('data-tooltip', isMarkdown ? 'Vista previa Markdown' : 'Vista previa en navegador');
-      toggleIconSlot.innerHTML = isMarkdown ? '<i class="codicon codicon-eye"></i>' : '<i class="codicon codicon-browser"></i>';
-      setTimeout(() => { if (cmView) cmView.focus(); }, 50);
-    } else if (mode === 'preview') {
-      // Vista en vivo navegador HTML
-      viewPreview.classList.add('active');
-      btnToggleView.classList.add('active-preview');
-      btnToggleView.setAttribute('data-tooltip', 'Ver código fuente');
-      toggleIconSlot.innerHTML = '<i class="codicon codicon-edit"></i>';
-      renderLivePreview();
-    } else if (mode === 'markdown') {
-      // Vista previa renderizada Markdown
-      viewMarkdownPreview.classList.add('active');
-      btnToggleView.classList.add('active-preview');
-      btnToggleView.setAttribute('data-tooltip', 'Editar Markdown');
-      toggleIconSlot.innerHTML = '<i class="codicon codicon-edit"></i>';
-      renderMarkdownPreview();
-    } else if (mode === 'pdf') {
-      viewPdf.classList.add('active');
-    }
-
-    updateStats();
-  }
-
-  function toggleView() {
-    if (!currentFile) return;
-    const ext = (currentFile.ext || '').toLowerCase();
-    const isMarkdown = (ext === '.md' || ext === '.markdown');
-
-    if (currentViewMode === 'code') {
-      setMode(isMarkdown ? 'markdown' : 'preview');
-    } else {
-      setMode('code');
-    }
-  }
-
-  btnToggleView.addEventListener('click', toggleView);
-
-  function renderLivePreview() {
-    if (!currentFile || (currentFile.ext !== '.html' && currentFile.ext !== '.htm')) return;
-    previewUrlLabel.textContent = `🌐 Vista en vivo: ${currentFile.relPath}`;
-    previewFrame.src = `/live-view?path=${encodeURIComponent(currentFile.fullPath)}`;
-  }
-
-  btnReloadPreview.addEventListener('click', () => {
-    if (previewFrame.src) {
-      previewFrame.src = previewFrame.src;
-    }
-  });
-
-  function renderMarkdownPreview() {
-    if (!currentFile || !window.marked) return;
-    const text = cmView ? window.CodeMirror6.getEditorDoc(cmView) : (originalContent || '');
-    markdownPreviewBody.innerHTML = marked.parse(text);
-  }
-
-  btnReloadMdPreview.addEventListener('click', () => {
-    renderMarkdownPreview();
-  });
-
-  // ==========================================================
-  // GUARDAR DOCUMENTO PDF CON PDF-LIB
-  // ==========================================================
-  async function saveCurrentPdfFile() {
-    if (!currentFile || currentFile.ext !== '.pdf' || !pdfRawBytes || !window.PDFLib) return false;
-
-    saveStatusIndicator.textContent = 'Compilando y guardando PDF...';
 
     try {
-      const pdfLibDoc = await PDFLib.PDFDocument.load(pdfRawBytes);
-      const pages = pdfLibDoc.getPages();
-      const helvetica = await pdfLibDoc.embedFont(PDFLib.StandardFonts.Helvetica);
-
-      function hexToRgb01(hex) {
-        hex = (hex || '#000000').replace('#', '');
-        if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
-        const num = parseInt(hex, 16);
-        return {
-          r: ((num >> 16) & 255) / 255,
-          g: ((num >> 8) & 255) / 255,
-          b: (num & 255) / 255
-        };
-      }
-
-      // 1. Borrar con whiteout cualquier caja eliminada desde el último guardado
-      for (const [pageNumStr, boxes] of Object.entries(deletedBoxesByPage)) {
-        const pageIdx = parseInt(pageNumStr, 10) - 1;
-        if (pageIdx < 0 || pageIdx >= pages.length) continue;
-        const page = pages[pageIdx];
-        for (const box of boxes) {
-          page.drawRectangle({
-            x: box.x,
-            y: box.y,
-            width: box.width,
-            height: box.height,
-            color: PDFLib.rgb(1, 1, 1)
-          });
-        }
-      }
-      deletedBoxesByPage = {};
-
-      // 2. Aplicar todas las anotaciones activas
-      for (const [pageNumStr, list] of Object.entries(annotationsByPage)) {
-        const pageIdx = parseInt(pageNumStr, 10) - 1;
-        if (pageIdx < 0 || pageIdx >= pages.length) continue;
-        const page = pages[pageIdx];
-        const pageH = page.getHeight();
-
-        for (const ann of list) {
-          const pdfX = ann.x;
-          const pdfY = pageH - ann.y - ann.height;
-          const pdfW = ann.width;
-          const pdfH = ann.height;
-
-          // Si el elemento se movió de una posición guardada anterior, tapar posición vieja
-          if (ann._savedBox && (ann._savedBox.x !== pdfX || ann._savedBox.y !== pdfY || ann._savedBox.width !== pdfW || ann._savedBox.height !== pdfH)) {
-            page.drawRectangle({
-              x: ann._savedBox.x,
-              y: ann._savedBox.y,
-              width: ann._savedBox.width,
-              height: ann._savedBox.height,
-              color: PDFLib.rgb(1, 1, 1)
-            });
-          }
-
-          if (ann.type === 'whiteout') {
-            page.drawRectangle({
-              x: pdfX,
-              y: pdfY,
-              width: pdfW,
-              height: pdfH,
-              color: PDFLib.rgb(1, 1, 1)
-            });
-          } else if (ann.type === 'rect') {
-            const c = hexToRgb01(ann.color || '#e03131');
-            page.drawRectangle({
-              x: pdfX,
-              y: pdfY,
-              width: pdfW,
-              height: pdfH,
-              borderColor: PDFLib.rgb(c.r, c.g, c.b),
-              borderWidth: ann.borderWidth || 2
-            });
-          } else if (ann.type === 'highlight') {
-            const c = hexToRgb01(ann.color || '#ffd43b');
-            page.drawRectangle({
-              x: pdfX,
-              y: pdfY,
-              width: pdfW,
-              height: pdfH,
-              color: PDFLib.rgb(c.r, c.g, c.b),
-              opacity: 0.35
-            });
-          } else if (ann.type === 'text') {
-            const fontSize = ann.fontSize || 12;
-            const c = hexToRgb01(ann.color || '#000000');
-
-            // Whiteout base debajo del texto para que no se superponga texto previo si se editó
-            page.drawRectangle({
-              x: pdfX,
-              y: pdfY,
-              width: pdfW,
-              height: pdfH,
-              color: PDFLib.rgb(1, 1, 1)
-            });
-
-            // Fórmula exacta de línea base en Helvetica (0.75 * fontSize de distancia al tope del cuadro)
-            const textY = pageH - ann.y - (0.75 * fontSize);
-            page.drawText(ann.text || '', {
-              x: pdfX,
-              y: textY,
-              size: fontSize,
-              font: helvetica,
-              color: PDFLib.rgb(c.r, c.g, c.b)
-            });
-          } else if (ann.type === 'image' && ann.dataUrl) {
-            const base64Data = ann.dataUrl.split(',')[1];
-            const imgBytes = Uint8Array.from(atob(base64Data), ch => ch.charCodeAt(0));
-            const isJpg = ann.imgType === 'jpeg' || ann.imgType === 'jpg';
-            const embedded = isJpg ? await pdfLibDoc.embedJpg(imgBytes) : await pdfLibDoc.embedPng(imgBytes);
-            page.drawImage(embedded, {
-              x: pdfX,
-              y: pdfY,
-              width: pdfW,
-              height: pdfH
-            });
-          }
-
-          // Guardar registro de la caja consolidada
-          ann._savedBox = { x: pdfX, y: pdfY, width: pdfW, height: pdfH };
-        }
-      }
-
-      // Incrustar metadatos en el Subject del PDF para persistencia editable completa
-      pdfLibDoc.setSubject('WORKSPACE_STUDIO_META:' + JSON.stringify(annotationsByPage));
-
-      const savedBytes = await pdfLibDoc.save();
-
-      let binaryStr = '';
-      const chunkSize = 8192;
-      for (let i = 0; i < savedBytes.length; i += chunkSize) {
-        binaryStr += String.fromCharCode.apply(null, savedBytes.subarray(i, i + chunkSize));
-      }
-      const base64Str = btoa(binaryStr);
-
-      const res = await fetch('/api/save-pdf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          path: currentFile.fullPath,
-          base64: base64Str
-        })
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Error al guardar PDF');
-      }
-
-      pdfRawBytes = savedBytes.buffer.slice(savedBytes.byteOffset, savedBytes.byteOffset + savedBytes.byteLength);
-
-      setDirty(false);
-      saveStatusIndicator.textContent = '✓ Guardado con éxito';
-      saveStatusIndicator.className = 'status-clean';
-      showToast('✓ PDF guardado con éxito');
-
-      // Recargar en pdfjsLib manteniendo elementos interactivos en pantalla
-      if (currentRenderTask) {
-        try { currentRenderTask.cancel(); } catch (_) {}
-        currentRenderTask = null;
-      }
-
-      const loadingTask = pdfjsLib.getDocument({
-        data: new Uint8Array(pdfRawBytes.slice(0)),
-        cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
-        cMapPacked: true
-      });
-      pdfDoc = await loadingTask.promise;
-      renderPdfPage(currentPdfPage);
-
-      return true;
+      const content = fs.readFileSync(resolved, 'utf8');
+      const stats = fs.statSync(resolved);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({
+        path: resolved,
+        name: path.basename(resolved),
+        ext: ext,
+        content: content,
+        mtime: stats.mtimeMs
+      }));
     } catch (err) {
-      console.error('[Workspace Studio] Error al guardar PDF:', err);
-      saveStatusIndicator.textContent = '✗ Error al guardar';
-      saveStatusIndicator.className = 'status-dirty';
-      alert('No se pudo guardar el PDF: ' + err.message);
-      return false;
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
     }
+    return;
   }
 
-  // ==========================================================
-  // GUARDAR ARCHIVO
-  // ==========================================================
-  function setDirty(dirty) {
-    isDirty = dirty;
-    if (dirty) {
-      unsavedDot.style.display = 'block';
-      dirtyIndicator.style.display = 'inline';
-      saveStatusIndicator.textContent = '● Modificado (sin guardar)';
-      saveStatusIndicator.className = 'status-dirty';
-    } else {
-      unsavedDot.style.display = 'none';
-      dirtyIndicator.style.display = 'none';
-      saveStatusIndicator.textContent = '✓ Sincronizado';
-      saveStatusIndicator.className = 'status-clean';
-    }
-  }
-
-  async function saveCurrentFile() {
-    if (!currentFile) return false;
-    if (currentFile.ext === '.pdf') {
-      return saveCurrentPdfFile();
-    }
-
-    const contentToSave = cmView ? window.CodeMirror6.getEditorDoc(cmView) : originalContent;
-    saveStatusIndicator.textContent = 'Guardando...';
-
-    try {
-      const res = await fetch('/api/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          path: currentFile.fullPath,
-          content: contentToSave
-        })
-      });
-
-      const result = await res.json();
-      if (!res.ok || !result.success) {
-        throw new Error(result.error || 'Fallo desconocido al guardar');
-      }
-
-      originalContent = contentToSave;
-      setDirty(false);
-      saveStatusIndicator.textContent = '✓ Guardado con éxito';
-      saveStatusIndicator.className = 'status-clean';
-
-      btnSave.style.transform = 'scale(0.85)';
-      setTimeout(() => { btnSave.style.transform = ''; }, 150);
-
-      // Si está en vista previa de Markdown, actualizar renderizado
-      if (currentViewMode === 'markdown') {
-        renderMarkdownPreview();
-      }
-
-      return true;
-    } catch (err) {
-      console.error('[Workspace Studio] Error al guardar archivo:', err);
-      saveStatusIndicator.textContent = '✗ Error al guardar';
-      saveStatusIndicator.className = 'status-dirty';
-      alert('No se pudo guardar el archivo: ' + err.message);
-      return false;
-    }
-  }
-
-  btnSave.addEventListener('click', saveCurrentFile);
-
-  // ==========================================================
-  // MODAL DE CONFIRMACIÓN DE CAMBIOS PENDIENTES
-  // ==========================================================
-  modalBtnCancel.addEventListener('click', () => {
-    confirmModal.style.display = 'none';
-    pendingFileToLoad = null;
-  });
-
-  modalBtnDiscard.addEventListener('click', () => {
-    confirmModal.style.display = 'none';
-    setDirty(false);
-    const target = pendingFileToLoad;
-    pendingFileToLoad = null;
-    executeLoadFile(target);
-  });
-
-  modalBtnSave.addEventListener('click', async () => {
-    const saved = await saveCurrentFile();
-    if (saved) {
-      confirmModal.style.display = 'none';
-      const target = pendingFileToLoad;
-      pendingFileToLoad = null;
-      executeLoadFile(target);
-    }
-  });
-
-  // Botón cerrar documento actual (al inicio de la barra junto al logo)
-  btnCloseFile.addEventListener('click', () => {
-    if (isDirty) {
-      pendingFileToLoad = null;
-      confirmModal.style.display = 'flex';
+  // API: Revelar archivo en el Explorador de archivos del sistema operativo (Show in File Explorer)
+  if (pathname === '/api/reveal' && (req.method === 'GET' || req.method === 'POST')) {
+    const targetPath = query.path;
+    if (!targetPath) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Ruta no especificada' }));
       return;
     }
-    closeDocument();
-  });
 
-  // Atajos globales de teclado
-  window.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
-      e.preventDefault();
-      saveCurrentFile();
-    } else if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
-      e.preventDefault();
-      openSearch();
-    } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 't' || e.key === 'T')) {
-      // Atajo Ctrl+Shift+T para formatear tabla Markdown
-      if (currentFile && (currentFile.ext === '.md' || currentFile.ext === '.markdown') && cmView && window.MarkdownTableEditor) {
-        e.preventDefault();
-        const ok = window.MarkdownTableEditor.formatCurrentTableInEditor(cmView);
-        if (ok) showToast('✓ Tabla Markdown formateada');
-      }
-    } else if (e.key === 'Escape') {
-      if (editorSearchBox && editorSearchBox.style.display !== 'none') {
-        closeSearch();
-      }
-    } else if (e.key === 'Delete' || e.key === 'Backspace') {
-      if (currentViewMode === 'pdf' && selectedAnnotation) {
-        const isEditingText = document.querySelector('.pdf-annotation-item.editing');
-        if (!isEditingText) {
-          e.preventDefault();
-          deleteSelectedPdfAnnotation();
+    const resolved = path.isAbsolute(targetPath) ? targetPath : path.resolve(getActiveWorkspace(), targetPath);
+    if (!fs.existsSync(resolved)) {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Archivo no encontrado' }));
+      return;
+    }
+
+    try {
+      const { exec } = require('child_process');
+      const winPath = resolved.replace(/\//g, '\\');
+      exec(`explorer.exe /select,"${winPath}"`);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ success: true, path: winPath }));
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+    return;
+  }
+
+  // API: Guardar cambios en un archivo de texto/código
+  if (pathname === '/api/save' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body);
+        if (!data.path || (typeof data.content !== 'string' && typeof data.base64 !== 'string')) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Datos de guardado inválidos' }));
+          return;
         }
+
+        const resolved = path.isAbsolute(data.path) ? data.path : path.resolve(getActiveWorkspace(), data.path);
+        
+        if (data.base64) {
+          const buf = Buffer.from(data.base64, 'base64');
+          fs.writeFileSync(resolved, buf);
+        } else {
+          fs.writeFileSync(resolved, data.content, 'utf8');
+        }
+        lastSaveTimestamp = Date.now();
+
+        const stats = fs.statSync(resolved);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+          success: true,
+          path: resolved,
+          mtime: stats.mtimeMs,
+          message: 'Archivo guardado correctamente'
+        }));
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
       }
+    });
+    return;
+  }
+
+  // API: Guardar documento PDF binario compilado con pdf-lib
+  if (pathname === '/api/save-pdf' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body);
+        if (!data.path || !data.base64) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Faltan parámetros requeridos (path o base64)' }));
+          return;
+        }
+
+        const resolved = path.isAbsolute(data.path) ? data.path : path.resolve(getActiveWorkspace(), data.path);
+        const buf = Buffer.from(data.base64, 'base64');
+        fs.writeFileSync(resolved, buf);
+        lastSaveTimestamp = Date.now();
+
+        const stats = fs.statSync(resolved);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+          success: true,
+          path: resolved,
+          mtime: stats.mtimeMs,
+          message: 'Documento PDF guardado correctamente'
+        }));
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+    });
+    return;
+  }
+
+  // API: Comprobar actualización para Live Reload
+  if (pathname === '/api/live-status' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ lastSaveTimestamp: lastSaveTimestamp }));
+    return;
+  }
+
+  // Renderizado en vivo de HTML (Live View) con recarga automática inyectada
+  if (pathname === '/live-view' && req.method === 'GET') {
+    const targetPath = query.path;
+    if (!targetPath) {
+      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      res.end('Ruta no especificada');
+      return;
     }
-  });
 
-  btnRefreshFiles.addEventListener('click', loadFiles);
-
-  // Descartar cambios al ocultar o cerrar el panel
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && isDirty && currentFile && cmView) {
-      window.CodeMirror6.setEditorDoc(cmView, originalContent);
-      setDirty(false);
+    const resolved = path.isAbsolute(targetPath) ? targetPath : path.resolve(getActiveWorkspace(), targetPath);
+    if (!fs.existsSync(resolved)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Archivo no encontrado');
+      return;
     }
-  });
 
-  window.addEventListener('beforeunload', () => {
-    if (isDirty && currentFile && cmView) {
-      window.CodeMirror6.setEditorDoc(cmView, originalContent);
-      setDirty(false);
+    try {
+      let htmlContent = fs.readFileSync(resolved, 'utf8');
+      const reloadScript = `
+        <script>
+          (function() {
+            let lastTs = ${lastSaveTimestamp};
+            setInterval(async () => {
+              try {
+                const res = await fetch('/api/live-status');
+                const data = await res.json();
+                if (data.lastSaveTimestamp > lastTs) {
+                  lastTs = data.lastSaveTimestamp;
+                  window.location.reload();
+                }
+              } catch (e) {}
+            }, 800);
+          })();
+        </script>
+      `;
+
+      if (htmlContent.includes('</body>')) {
+        htmlContent = htmlContent.replace('</body>', `${reloadScript}</body>`);
+      } else {
+        htmlContent += reloadScript;
+      }
+
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(htmlContent);
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end('Error al procesar vista previa: ' + err.message);
     }
-  });
+    return;
+  }
 
-  // Inicialización limpia
-  initCodeMirror();
-  loadFiles();
+  // Servir activos estáticos de la carpeta public/
+  let filePath = path.join(PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname);
+  if (!filePath.startsWith(PUBLIC_DIR)) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+
+  fs.stat(filePath, (err, stats) => {
+    if (err || !stats.isFile()) {
+      filePath = path.join(PUBLIC_DIR, 'index.html');
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+
+    if (!fs.existsSync(filePath)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('File not found: ' + pathname);
+      return;
+    }
+
+    res.writeHead(200, { 'Content-Type': contentType });
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', (streamErr) => {
+      console.error('[Workspace Studio] Error de lectura en flujo:', streamErr);
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      }
+      res.end('Error al leer el archivo: ' + streamErr.message);
+    });
+    stream.pipe(res);
+  });
 });
+
+// Directorio para server_info.json del sidecar
+function getSidecarDataDir() {
+  if (process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR) {
+    return path.resolve(process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR);
+  }
+  return path.join(os.homedir(), '.gemini', 'antigravity', 'sidecar_data', 'workspace-studio', 'workspace-studio', 'data');
+}
+
+let activeServerInfoPath = null;
+
+function writeServerInfo(port) {
+  const dataDir = getSidecarDataDir();
+  try {
+    fs.mkdirSync(dataDir, { recursive: true });
+    const infoPath = path.join(dataDir, 'server_info.json');
+    const payload = {
+      host: '127.0.0.1',
+      port: port,
+      token: process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN || null,
+      pid: process.pid
+    };
+    fs.writeFileSync(infoPath, JSON.stringify(payload, null, 2), 'utf-8');
+    activeServerInfoPath = infoPath;
+    console.log(`[Workspace Studio] Sidecar listo. server_info.json escrito en: ${infoPath}`);
+    return infoPath;
+  } catch (err) {
+    console.warn(`[Workspace Studio] Advertencia al escribir server_info.json:`, err.message);
+    return null;
+  }
+}
+
+function cleanupServerInfo() {
+  if (activeServerInfoPath && fs.existsSync(activeServerInfoPath)) {
+    try {
+      fs.unlinkSync(activeServerInfoPath);
+      console.log(`[Workspace Studio] server_info.json eliminado al cerrar.`);
+    } catch (_) {}
+  }
+}
+
+process.once('SIGINT', () => { cleanupServerInfo(); process.exit(0); });
+process.once('SIGTERM', () => { cleanupServerInfo(); process.exit(0); });
+process.once('exit', () => cleanupServerInfo());
+
+function startServer(port = null) {
+  const sidecarPort = process.env.ANTIGRAVITY_SIDECAR_WEB_PORT ? parseInt(process.env.ANTIGRAVITY_SIDECAR_WEB_PORT, 10) : null;
+  const envPort = process.env.PORT ? parseInt(process.env.PORT, 10) : null;
+  const targetPort = port || sidecarPort || envPort || 58900;
+
+  server.listen(targetPort, '127.0.0.1', () => {
+    const actualPort = server.address().port;
+    console.log(`[Workspace Studio] Servidor activo en http://127.0.0.1:${actualPort}`);
+    console.log(`[Workspace Studio] Espacio de trabajo activo: ${getActiveWorkspace()}`);
+    writeServerInfo(actualPort);
+  }).on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.log(`[Workspace Studio] Puerto ${targetPort} en uso, probando puerto ${targetPort + 1}...`);
+      startServer(targetPort + 1);
+    } else {
+      console.error('[Workspace Studio] Error fatal al iniciar servidor:', err);
+    }
+  });
+
+  return server;
+}
+
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = { server, startServer, scanWorkspaceFiles, writeServerInfo, cleanupServerInfo };

@@ -1,5 +1,5 @@
 // ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.1
+// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.2
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -39,7 +39,17 @@ document.addEventListener('DOMContentLoaded', () => {
   // Panel lateral de archivos (Workspace Explorer)
   const workspaceExplorerSidebar = document.getElementById('workspaceExplorerSidebar');
   const explorerTitle = document.getElementById('explorerTitle');
+  const btnChangeWorkspace = document.getElementById('btnChangeWorkspace');
+  const btnSwitchWorkspace = document.getElementById('btnSwitchWorkspace');
   const explorerFileList = document.getElementById('explorerFileList');
+
+  // Modal de Selección y Cambio de Workspace
+  const workspaceModal = document.getElementById('workspaceModal');
+  const btnWorkspaceModalClose = document.getElementById('btnWorkspaceModalClose');
+  const workspaceCurrentPath = document.getElementById('workspaceCurrentPath');
+  const workspacePathInput = document.getElementById('workspacePathInput');
+  const btnWorkspaceApply = document.getElementById('btnWorkspaceApply');
+  const recentWorkspacesList = document.getElementById('recentWorkspacesList');
 
   // Vistas principales
   const viewEmpty = document.getElementById('viewEmpty');
@@ -107,7 +117,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let defaultFoldersInitialized = false;
   let currentViewMode = 'empty'; // 'empty' | 'code' | 'preview' | 'markdown' | 'pdf'
   let pendingFileToLoad = null;
-  let currentWorkspaceName = 'mysterious-fermi';
+  let currentWorkspaceName = 'Workspace';
 
   // Estado de edición de documentos PDF
   let pdfRawBytes = null;
@@ -458,8 +468,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (data.workspace) {
         currentWorkspacePath = data.workspace;
-        currentWorkspaceName = data.rootName || 'mysterious-fermi';
-        explorerTitle.textContent = 'Workspace ▾';
+        currentWorkspaceName = data.rootName || 'Workspace';
+        explorerTitle.textContent = currentWorkspaceName;
+        explorerTitle.title = `Workspace: ${currentWorkspacePath} (Clic para cambiar)`;
       }
 
       // Por defecto, solo abrir la raíz del workspace (carpetas y subcarpetas inician cerradas)
@@ -1764,6 +1775,121 @@ document.addEventListener('DOMContentLoaded', () => {
     closeDocument();
   });
 
+  // ==========================================================
+  // GESTIÓN DEL MODAL Y CAMBIO DE WORKSPACE / REPOSITORIO
+  // ==========================================================
+  async function openWorkspaceModal() {
+    if (!workspaceModal) return;
+    workspaceCurrentPath.textContent = currentWorkspacePath || 'No detectado';
+    workspacePathInput.value = currentWorkspacePath || '';
+    workspaceModal.style.display = 'flex';
+    setTimeout(() => { workspacePathInput.focus(); workspacePathInput.select(); }, 50);
+
+    // Cargar proyectos recientes desde /api/workspace-info
+    try {
+      recentWorkspacesList.innerHTML = '<div style="padding: 10px; font-size: 11px; color: var(--text-muted);">Cargando proyectos recientes...</div>';
+      const res = await fetch('/api/workspace-info');
+      const data = await res.json();
+      const recents = data.recent || [];
+
+      if (recents.length === 0) {
+        recentWorkspacesList.innerHTML = '<div style="padding: 10px; font-size: 11px; color: var(--text-muted);">No se encontraron otros proyectos recientes</div>';
+        return;
+      }
+
+      recentWorkspacesList.innerHTML = '';
+      recents.forEach(item => {
+        const isCurrent = item.path.toLowerCase() === (currentWorkspacePath || '').toLowerCase();
+        const itemEl = document.createElement('div');
+        itemEl.className = 'workspace-recent-item' + (isCurrent ? ' active' : '');
+        itemEl.innerHTML = `
+          <i class="codicon codicon-folder recent-icon"></i>
+          <div class="recent-info">
+            <span class="recent-name">${item.name}</span>
+            <span class="recent-path" title="${item.path}">${item.path}</span>
+          </div>
+        `;
+
+        itemEl.addEventListener('click', () => {
+          switchWorkspace(item.path);
+        });
+
+        recentWorkspacesList.appendChild(itemEl);
+      });
+    } catch (err) {
+      console.error('[Workspace Studio] Error al cargar información de workspace:', err);
+      recentWorkspacesList.innerHTML = '<div style="padding: 10px; font-size: 11px; color: var(--text-muted);">Error al cargar proyectos recientes</div>';
+    }
+  }
+
+  function closeWorkspaceModal() {
+    if (workspaceModal) {
+      workspaceModal.style.display = 'none';
+    }
+  }
+
+  async function switchWorkspace(newPath) {
+    if (!newPath || !newPath.trim()) {
+      showToast('⚠️ Introduce una ruta de carpeta válida');
+      return;
+    }
+
+    const trimmed = newPath.trim();
+    if (trimmed.toLowerCase() === (currentWorkspacePath || '').toLowerCase()) {
+      closeWorkspaceModal();
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/set-workspace', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: trimmed })
+      });
+
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || 'No se pudo cambiar de workspace');
+      }
+
+      closeWorkspaceModal();
+      closeDocument();
+      defaultFoldersInitialized = false;
+      await loadFiles();
+      showToast(`✓ Espacio de trabajo cambiado a ${result.rootName}`);
+    } catch (err) {
+      console.error('[Workspace Studio] Error al cambiar workspace:', err);
+      alert('Error al cambiar el espacio de trabajo: ' + err.message);
+    }
+  }
+
+  if (btnChangeWorkspace) {
+    btnChangeWorkspace.addEventListener('click', openWorkspaceModal);
+  }
+
+  if (btnSwitchWorkspace) {
+    btnSwitchWorkspace.addEventListener('click', openWorkspaceModal);
+  }
+
+  if (btnWorkspaceModalClose) {
+    btnWorkspaceModalClose.addEventListener('click', closeWorkspaceModal);
+  }
+
+  if (btnWorkspaceApply) {
+    btnWorkspaceApply.addEventListener('click', () => {
+      switchWorkspace(workspacePathInput.value);
+    });
+  }
+
+  if (workspacePathInput) {
+    workspacePathInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        switchWorkspace(workspacePathInput.value);
+      }
+    });
+  }
+
   // Atajos globales de teclado
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
@@ -1780,7 +1906,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (ok) showToast('✓ Tabla Markdown formateada');
       }
     } else if (e.key === 'Escape') {
-      if (editorSearchBox && editorSearchBox.style.display !== 'none') {
+      if (workspaceModal && workspaceModal.style.display !== 'none') {
+        closeWorkspaceModal();
+      } else if (editorSearchBox && editorSearchBox.style.display !== 'none') {
         closeSearch();
       }
     } else if (e.key === 'Delete' || e.key === 'Backspace') {

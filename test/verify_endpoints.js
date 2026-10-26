@@ -114,6 +114,23 @@ async function runTests() {
     console.log('✓ Guardado binario de PDF verificado');
     fs.unlinkSync(testPdfPath);
 
+    // 9. Probar GET /api/workspace-info
+    const wsInfoRes = await request('GET', '/api/workspace-info');
+    console.log(`[TEST 7] GET /api/workspace-info -> Status: ${wsInfoRes.statusCode}`);
+    if (wsInfoRes.statusCode !== 200) throw new Error('Fallo en /api/workspace-info');
+    const wsInfoData = JSON.parse(wsInfoRes.data);
+    if (!wsInfoData.current || !Array.isArray(wsInfoData.recent)) throw new Error('Estructura inválida en /api/workspace-info');
+    console.log(`✓ GET /api/workspace-info verificado (${wsInfoData.recent.length} proyectos recientes detectados)`);
+
+    // 10. Probar POST /api/set-workspace
+    const targetDir = path.resolve(__dirname);
+    const setWsRes = await request('POST', '/api/set-workspace', { path: targetDir });
+    console.log(`[TEST 8] POST /api/set-workspace -> Status: ${setWsRes.statusCode}`);
+    if (setWsRes.statusCode !== 200) throw new Error('Fallo en /api/set-workspace');
+    const setWsData = JSON.parse(setWsRes.data);
+    if (!setWsData.success || setWsData.workspace !== targetDir) throw new Error('Workspace no coincide tras cambio manual');
+    console.log(`✓ POST /api/set-workspace verificado -> ${setWsData.workspace}`);
+
     // Limpiar archivo temporal de prueba
     if (fs.existsSync(testFilePath)) {
       fs.unlinkSync(testFilePath);
