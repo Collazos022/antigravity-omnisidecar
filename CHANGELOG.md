@@ -4,11 +4,11 @@ Todas las novedades notables de este proyecto están documentadas en este archiv
 
 ## [v1.5.0] - 2026-10-26
 
-### 🚀 Nueva Identidad Oficial de Marca: OmniSidecar
+### 🚀 Nueva Identidad Oficial de Marca: Antigravity OmniSidecar
 - **Bautizo y Renombramiento de la Suite**:
-  - Transformación integral del nombre del proyecto a **OmniSidecar**, reflejando su naturaleza multifacética ("Omni-": 3D, PDF, imágenes, código) y su rol como microservicio y compañero lateral ("-Sidecar") en el Auxiliary Pane de Antigravity 2.0.
+  - Transformación integral del nombre del proyecto a **Antigravity OmniSidecar**, reflejando su integración directa con Antigravity 2.0 y su naturaleza multifacética ("Omni-": 3D, PDF, imágenes, código) y su rol como microservicio y compañero lateral ("-Sidecar") en el Auxiliary Pane.
   - Sincronización de manifiestos (`package.json`, `plugin.json`, `sidecar.json`), cabecera de la interfaz, tooltips e indicadores de estado.
-  - Creación de 4 propuestas de logotipos vectoriales minimalistas y geométricos de alta fidelidad.
+  - Creación de 4 propuestas de logotipos vectoriales minimalistas y geométricos de alta fidelidad, con adopción del isotipo oficial de Antigravity en la identidad definitiva.
 
 ## [v1.4.2] - 2026-10-25
 

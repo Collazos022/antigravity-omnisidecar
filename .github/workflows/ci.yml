@@ -1,4 +1,4 @@
-name: CI - Verificación de Integridad de OmniSidecar
+name: CI - Verificación de Integridad de Antigravity OmniSidecar
 
 on:
   push:

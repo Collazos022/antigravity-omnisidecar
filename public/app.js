@@ -1,5 +1,5 @@
 // ==========================================================
-// OMNISIDECAR - CONTROLADOR FRONTEND v1.5.0
+// ANTIGRAVITY OMNISIDECAR - CONTROLADOR FRONTEND v1.5.0
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -187,7 +187,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
     } catch (err) {
-      console.error('[OmniSidecar] Error al inicializar CodeMirror 6:', err);
+      console.error('[Antigravity OmniSidecar] Error al inicializar CodeMirror 6:', err);
     }
   }
 
@@ -563,7 +563,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderFileExplorer();
       // No abrir ningún archivo automáticamente al cargar repo; esperar selección del usuario
     } catch (err) {
-      console.error('[OmniSidecar] Error al cargar lista de archivos:', err);
+      console.error('[Antigravity OmniSidecar] Error al cargar lista de archivos:', err);
     }
   }
 
@@ -891,7 +891,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setMode('code');
       }
     } catch (err) {
-      console.error('[OmniSidecar] Error al leer archivo:', err);
+      console.error('[Antigravity OmniSidecar] Error al leer archivo:', err);
       alert('Error al leer el archivo: ' + err.message);
     }
   }
@@ -934,7 +934,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function loadPdfDocument(fullPath) {
     if (!window.pdfjsLib) {
-      console.error('[OmniSidecar] pdfjsLib no está cargado');
+      console.error('[Antigravity OmniSidecar] pdfjsLib no está cargado');
       return;
     }
 
@@ -982,7 +982,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       renderPdfPage(currentPdfPage);
     } catch (err) {
-      console.error('[OmniSidecar] Error al renderizar PDF:', err);
+      console.error('[Antigravity OmniSidecar] Error al renderizar PDF:', err);
       editorStatsLabel.textContent = 'Error al abrir PDF';
     }
   }
@@ -1033,7 +1033,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (err && err.name === 'RenderingCancelledException') {
         return;
       }
-      console.error('[OmniSidecar] Error en render de página:', err);
+      console.error('[Antigravity OmniSidecar] Error en render de página:', err);
     } finally {
       currentRenderTask = null;
       isRenderingPdf = false;
@@ -2019,7 +2019,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       return true;
     } catch (err) {
-      console.error('[OmniSidecar] Error al guardar PDF:', err);
+      console.error('[Antigravity OmniSidecar] Error al guardar PDF:', err);
       saveStatusIndicator.textContent = '✗ Error al guardar';
       saveStatusIndicator.className = 'status-dirty';
       alert('No se pudo guardar el PDF: ' + err.message);
@@ -2084,7 +2084,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       return true;
     } catch (err) {
-      console.error('[OmniSidecar] Error al guardar archivo:', err);
+      console.error('[Antigravity OmniSidecar] Error al guardar archivo:', err);
       saveStatusIndicator.textContent = '✗ Error al guardar';
       saveStatusIndicator.className = 'status-dirty';
       alert('No se pudo guardar el archivo: ' + err.message);
@@ -2185,7 +2185,7 @@ document.addEventListener('DOMContentLoaded', () => {
         recentWorkspacesList.appendChild(itemEl);
       });
     } catch (err) {
-      console.error('[OmniSidecar] Error al cargar información de workspace:', err);
+      console.error('[Antigravity OmniSidecar] Error al cargar información de workspace:', err);
       recentWorkspacesList.innerHTML = '<div style="padding: 10px; font-size: 11px; color: var(--text-muted);">Error al cargar proyectos recientes</div>';
     }
   }
@@ -2226,7 +2226,7 @@ document.addEventListener('DOMContentLoaded', () => {
       await loadFiles();
       showToast(`✓ Espacio de trabajo cambiado a ${result.rootName}`);
     } catch (err) {
-      console.error('[OmniSidecar] Error al cambiar workspace:', err);
+      console.error('[Antigravity OmniSidecar] Error al cambiar workspace:', err);
       alert('Error al cambiar el espacio de trabajo: ' + err.message);
     }
   }
@@ -2334,7 +2334,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function initThreeScene() {
     if (threeRenderer) return;
     if (!window.THREE) {
-      console.error('[OmniSidecar] Three.js no está disponible en window.THREE');
+      console.error('[Antigravity OmniSidecar] Three.js no está disponible en window.THREE');
       return;
     }
 
@@ -2364,7 +2364,7 @@ document.addEventListener('DOMContentLoaded', () => {
       container.innerHTML = '';
       container.appendChild(threeRenderer.domElement);
     } catch (e) {
-      console.error('[OmniSidecar] Error inicializando WebGLRenderer:', e);
+      console.error('[Antigravity OmniSidecar] Error inicializando WebGLRenderer:', e);
       return;
     }
 
@@ -2603,7 +2603,7 @@ document.addEventListener('DOMContentLoaded', () => {
       updateStats();
 
     } catch (err) {
-      console.error('[OmniSidecar] Error al cargar modelo 3D:', err);
+      console.error('[Antigravity OmniSidecar] Error al cargar modelo 3D:', err);
       modelLoadingOverlay.style.display = 'none';
       showToast(`⚠️ Error al cargar modelo 3D: ${err.message || 'Archivo no legible'}`);
     }

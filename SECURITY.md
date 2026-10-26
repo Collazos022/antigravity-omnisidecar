@@ -1,4 +1,4 @@
-# 🛡️ Política de Seguridad de OmniSidecar
+# 🛡️ Política de Seguridad de Antigravity OmniSidecar
 
 ## Versiones Soportadas
 
@@ -11,7 +11,7 @@ Actualmente se reciben actualizaciones de seguridad para las siguientes versione
 
 ## Reporte de Vulnerabilidades
 
-Si descubres una posible vulnerabilidad de seguridad en OmniSidecar:
+Si descubres una posible vulnerabilidad de seguridad en Antigravity OmniSidecar:
 
 1. Por favor **no abras un issue público** en GitHub.
 2. Envía un reporte privado detallando los pasos de reproducción al autor (`cared`) a través de los canales privados de GitHub o mediante un Security Advisory confidencial.

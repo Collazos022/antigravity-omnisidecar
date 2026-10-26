@@ -1,6 +1,6 @@
-# 🤝 Guía de Contribución a OmniSidecar
+# 🤝 Guía de Contribución a Antigravity OmniSidecar
 
-¡Gracias por tu interés en contribuir a **OmniSidecar**! Este proyecto sigue los principios de diseño minimalista, cero bloatware (filosofía *G-Helper*) y versionado semántico estricto.
+¡Gracias por tu interés en contribuir a **Antigravity OmniSidecar**! Este proyecto sigue los principios de diseño minimalista, cero bloatware (filosofía *G-Helper*) y versionado semántico estricto.
 
 ---
 

@@ -2,12 +2,12 @@
   "name": "omnisidecar",
   "displayName": "Antigravity OmniSidecar",
   "version": "1.5.0",
-  "description": "OmniSidecar: Suite universal para el panel auxiliar de Antigravity 2.0 (visor 3D STL/OBJ/GLTF, visor de imágenes con pan & zoom, visor y edición interactiva de PDF, editor CodeMirror 6 y live preview HTML).",
+  "description": "Antigravity OmniSidecar: Suite universal para el panel auxiliar de Antigravity 2.0 (visor 3D STL/OBJ/GLTF, visor de imágenes con pan & zoom, visor y edición interactiva de PDF, editor CodeMirror 6 y live preview HTML).",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Abrir OmniSidecar para inspeccionar modelos 3D y editar archivos",
-    "Visualizar modelos 3D STL, OBJ y GLTF con inspección de cotas y mallas en OmniSidecar",
-    "Visualizar documentos PDF y previsualizar cambios en vivo en OmniSidecar",
-    "Explorar archivos del proyecto y guardar ediciones con Ctrl+S en OmniSidecar"
+    "Abrir Antigravity OmniSidecar para inspeccionar modelos 3D y editar archivos",
+    "Visualizar modelos 3D STL, OBJ y GLTF con inspección de cotas y mallas en Antigravity OmniSidecar",
+    "Visualizar documentos PDF y previsualizar cambios en vivo en Antigravity OmniSidecar",
+    "Explorar archivos del proyecto y guardar ediciones con Ctrl+S en Antigravity OmniSidecar"
   ]
 }

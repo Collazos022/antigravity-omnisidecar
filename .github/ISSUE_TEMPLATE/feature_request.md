@@ -1,13 +1,13 @@
 ---
 name: 💡 Solicitud de Función (Feature Request)
-about: Sugiere una nueva característica, formato o mejora para OmniSidecar.
+about: Sugiere una nueva característica, formato o mejora para Antigravity OmniSidecar.
 title: "[FEATURE] "
 labels: ["enhancement"]
 assignees: ["cared"]
 ---
 
 ### Propuesta de Mejora
-¿Qué funcionalidad o formato te gustaría que soporte OmniSidecar?
+¿Qué funcionalidad o formato te gustaría que soporte Antigravity OmniSidecar?
 
 ### Casos de Uso y Motivación
 ¿Por qué sería útil y cómo beneficiaría el flujo de trabajo en Antigravity 2.0?

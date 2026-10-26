@@ -48,20 +48,20 @@ rl.on('line', (line) => {
         tools: [
           {
             name: 'open_omnisidecar',
-            description: 'Abre OmniSidecar (suite universal para modelos 3D, PDF, imágenes con pan & zoom, CodeMirror 6 y live preview) en el panel auxiliar.',
+            description: 'Abre Antigravity OmniSidecar (suite universal para modelos 3D, PDF, imágenes con pan & zoom, CodeMirror 6 y live preview) en el panel auxiliar.',
             inputSchema: {
               type: 'object',
               properties: {
                 filePath: {
                   type: 'string',
-                  description: 'Ruta opcional del archivo a abrir directamente en OmniSidecar.'
+                  description: 'Ruta opcional del archivo a abrir directamente en Antigravity OmniSidecar.'
                 }
               }
             }
           },
           {
             name: 'open_workspace_studio',
-            description: 'Alias compatible para abrir OmniSidecar en el panel auxiliar.',
+            description: 'Alias compatible para abrir Antigravity OmniSidecar en el panel auxiliar.',
             inputSchema: {
               type: 'object',
               properties: {
@@ -84,7 +84,7 @@ rl.on('line', (line) => {
           content: [
             {
               type: 'text',
-              text: 'OmniSidecar está activo y disponible en el panel auxiliar de Antigravity 2.0.'
+              text: 'Antigravity OmniSidecar está activo y disponible en el panel auxiliar de Antigravity 2.0.'
             }
           ]
         });

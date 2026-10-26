@@ -1,6 +1,6 @@
 ---
 name: 🐛 Reporte de Error (Bug Report)
-about: Informa sobre un problema o comportamiento inesperado en OmniSidecar.
+about: Informa sobre un problema o comportamiento inesperado en Antigravity OmniSidecar.
 title: "[BUG] "
 labels: ["bug"]
 assignees: ["cared"]
@@ -10,7 +10,7 @@ assignees: ["cared"]
 Una explicación clara y concisa del error encontrado.
 
 ### Pasos para Reproducir
-1. Abrir OmniSidecar en el panel auxiliar de Antigravity 2.0.
+1. Abrir Antigravity OmniSidecar en el panel auxiliar de Antigravity 2.0.
 2. Hacer clic en '...' o abrir el archivo '...'.
 3. Ejecutar la acción '...'.
 4. Ver el error en pantalla o consola.
@@ -26,6 +26,6 @@ Qué debería haber ocurrido.
 - [ ] Explorador de Archivos / Workspace
 
 ### Entorno del Sistema
-- **Versión de OmniSidecar:** v1.5.0
+- **Versión de Antigravity OmniSidecar:** v1.5.0
 - **Versión de Antigravity:** 2.0
 - **Sistema Operativo:** Windows / Linux / macOS

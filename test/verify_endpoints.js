@@ -1,4 +1,4 @@
-// Script de verificación automatizada para Workspace Studio
+// Script de verificación automatizada para Antigravity OmniSidecar
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -43,7 +43,7 @@ function request(method, path, body = null) {
 }
 
 async function runTests() {
-  console.log('--- INICIANDO VERIFICACIÓN AUTOMATIZADA DE WORKSPACE STUDIO ---');
+  console.log('--- INICIANDO VERIFICACIÓN AUTOMATIZADA DE ANTIGRAVITY OMNISIDECAR ---');
   
   // 1. Iniciar servidor de prueba
   await new Promise(resolve => {

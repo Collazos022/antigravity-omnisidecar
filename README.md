@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="OmniSidecar Banner" width="100%">
+  <img src="assets/banner.svg" alt="Antigravity OmniSidecar Banner" width="100%">
 </p>
 
 <p align="center">
@@ -58,7 +58,7 @@ El plugin se aloja en el directorio global de plugins de Antigravity:
 
 ```powershell
 # En Windows (PowerShell)
-~/.gemini/config/plugins/workspace-studio/
+~/.gemini/config/plugins/omnisidecar/
 ```
 
 Antigravity detecta automáticamente los manifiestos `plugin.json` y `sidecar.json`, activando el servicio en el panel auxiliar lateral (*Auxiliary Pane*) de forma 100% offline y sin telemetría.
@@ -68,7 +68,7 @@ Antigravity detecta automáticamente los manifiestos `plugin.json` y `sidecar.js
 ## 🛠️ Arquitectura Técnica y Buenas Prácticas
 
 ```
-omnisidecar/
+antigravity-omnisidecar/
 ├── .github/                 # Flujos de CI (GitHub Actions), plantillas de Issues/PR y patrocinios
 │   ├── workflows/ci.yml     # Suite automatizada de pruebas en Node 18, 20 y 22
 │   ├── ISSUE_TEMPLATE/      # Plantillas profesionales de bug report y feature request

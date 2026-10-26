@@ -1,11 +1,11 @@
 ---
 name: omnisidecar
-description: Proporciona acceso a la suite universal OmniSidecar (modelado 3D WebGL, edición de PDF, visor de imágenes con pan & zoom, CodeMirror 6 y Live Preview HTML) en el Auxiliary Pane de Antigravity 2.0.
+description: Proporciona acceso a la suite universal Antigravity OmniSidecar (modelado 3D WebGL, edición de PDF, visor de imágenes con pan & zoom, CodeMirror 6 y Live Preview HTML) en el Auxiliary Pane de Antigravity 2.0.
 ---
 
-# OmniSidecar
+# Antigravity OmniSidecar
 
-OmniSidecar es la suite universal integrada para el panel auxiliar (Auxiliary Pane) de Antigravity 2.0.
+Antigravity OmniSidecar es la suite universal integrada para el panel auxiliar (Auxiliary Pane) de Antigravity 2.0.
 
 Permite:
 - **Inspeccionar modelos 3D WebGL** (.stl, .obj, .gltf, .glb) con órbita 360°, cotas métricas ($X \times Y \times Z$ mm), contador de triángulos y modo wireframe.
@@ -17,8 +17,8 @@ Permite:
 
 ## Enlace de Apertura Directa en el Chat
 
-Para abrir OmniSidecar en el Auxiliary Pane, incluye el siguiente enlace:
+Para abrir Antigravity OmniSidecar en el Auxiliary Pane, incluye el siguiente enlace:
 
 ```markdown
-[OmniSidecar](sidecar://omnisidecar/omnisidecar)
+[Antigravity OmniSidecar](sidecar://omnisidecar/omnisidecar)
 ```
