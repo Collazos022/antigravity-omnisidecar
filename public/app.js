@@ -2344,31 +2344,153 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // -------------------------------------------------------------
+  // TOOLTIP "ACERCA DE..." ESTILO ANTIGRAVITY TOKENS HUD
+  // -------------------------------------------------------------
+  let panelTooltipEl = document.getElementById("omni-panel-tooltip");
+  if (!panelTooltipEl) {
+    panelTooltipEl = document.createElement("div");
+    panelTooltipEl.id = "omni-panel-tooltip";
+    panelTooltipEl.style.cssText = [
+      "position: fixed",
+      "z-index: 9999999",
+      "background: rgba(28, 28, 30, 0.98)",
+      "backdrop-filter: blur(20px)",
+      "-webkit-backdrop-filter: blur(20px)",
+      "border: 1px solid rgba(255, 255, 255, 0.08)",
+      "border-radius: 12px",
+      "padding: 10px 12px",
+      "box-shadow: 0 10px 32px rgba(0, 0, 0, 0.65)",
+      "color: #e2e8f0",
+      "font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+      "font-size: 11.5px",
+      "line-height: 1.35",
+      "opacity: 0",
+      "transform: translateY(4px)",
+      "transition: opacity 0.16s ease, transform 0.16s ease",
+      "pointer-events: none",
+      "box-sizing: border-box",
+      "user-select: none",
+      "width: 290px",
+      "display: none"
+    ].join("; ");
+    document.body.appendChild(panelTooltipEl);
+  }
+
+  panelTooltipEl.innerHTML = `
+    <!-- 1. Nombre del Plugin (En negrita) y Versión contigua más pequeña -->
+    <div style="display: flex; align-items: baseline; gap: 6px; margin-bottom: 5px; flex-wrap: wrap;">
+      <span style="font-size: 12px; font-weight: 700; color: #ffffff; letter-spacing: -0.2px;">
+        OmniSidecar
+      </span>
+      <span style="font-size: 9.5px; font-weight: 600; background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); padding: 0.5px 5px; border-radius: 9999px; letter-spacing: 0.2px;">
+        v1.5.0
+      </span>
+    </div>
+
+    <!-- 2. Fecha de Actualización y verificación de nueva versión -->
+    <div style="display: flex; align-items: center; gap: 6px; color: #34d399; font-size: 10.5px; font-weight: 500; margin-bottom: 6px;">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="m9 12 2 2 4-4"/>
+      </svg>
+      <span>Actualizado: 26 oct 2026 • Al día ✓</span>
+    </div>
+
+    <!-- 3. Breve descripción -->
+    <div style="color: #94a3b8; font-size: 11px; line-height: 1.35; margin-bottom: 8px;">
+      Suite universal para el panel auxiliar: modelado 3D (STL/OBJ/GLTF), visor de imágenes, suite interactiva de PDF y editor CodeMirror 6.
+    </div>
+
+    <!-- 4. Repo de GitHub -->
+    <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 7px;">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink: 0; color: #cbd5e1;">
+        <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+      </svg>
+      <span id="omni-gh-link" style="color: #38bdf8; font-size: 10.5px; font-weight: 500; cursor: pointer; text-decoration: underline;">
+        cared/antigravity-omnisidecar ↗
+      </span>
+    </div>
+
+    <!-- 5. Separador tenue (-------) -->
+    <div style="border-top: 1px solid rgba(255, 255, 255, 0.08); margin: 6px 0 5px 0;"></div>
+
+    <!-- 6. Indicador o atajo -->
+    <div style="color: #64748b; font-size: 10px; line-height: 1.3;">
+      💡 Clic en archivos para previsualizar • Auto-recarga en vivo
+      <div style="margin-top: 2px; opacity: 0.75; font-size: 9.5px;">(3D WebGL • PDF Interactivo • CodeMirror 6 • Imágenes)</div>
+    </div>
+  `;
+
+  const ghLink = document.getElementById("omni-gh-link");
+  if (ghLink) {
+    ghLink.onclick = (e) => {
+      e.stopPropagation();
+      window.open("https://github.com/cared/antigravity-omnisidecar", "_blank");
+    };
+  }
+
+  let panelTooltipHideTimer = null;
+
+  function showPanelAboutTooltip(target) {
+    if (panelTooltipHideTimer) clearTimeout(panelTooltipHideTimer);
+    const el = target || brandLogoBtn;
+    if (!el || !panelTooltipEl) return;
+
+    panelTooltipEl.style.display = 'block';
+    const rect = el.getBoundingClientRect();
+    let top = rect.bottom + 6;
+    let left = rect.left;
+
+    const tipWidth = 290;
+    if (left + tipWidth > window.innerWidth - 10) {
+      left = Math.max(10, window.innerWidth - tipWidth - 10);
+    }
+
+    panelTooltipEl.style.left = left + "px";
+    panelTooltipEl.style.top = top + "px";
+
+    requestAnimationFrame(() => {
+      panelTooltipEl.style.opacity = "1";
+      panelTooltipEl.style.transform = "translateY(0)";
+      panelTooltipEl.style.pointerEvents = "auto";
+    });
+  }
+
+  function hidePanelAboutTooltip() {
+    if (panelTooltipHideTimer) clearTimeout(panelTooltipHideTimer);
+    panelTooltipHideTimer = setTimeout(() => {
+      if (!panelTooltipEl) return;
+      panelTooltipEl.style.opacity = "0";
+      panelTooltipEl.style.transform = "translateY(4px)";
+      panelTooltipEl.style.pointerEvents = "none";
+      setTimeout(() => {
+        if (panelTooltipEl && panelTooltipEl.style.opacity === "0") {
+          panelTooltipEl.style.display = 'none';
+        }
+      }, 180);
+    }, 220);
+  }
+
   if (brandLogoBtn) {
     brandLogoBtn.addEventListener('click', () => {
-      hideOmniTooltip();
+      hidePanelAboutTooltip();
       openAboutModal();
     });
-    brandLogoBtn.addEventListener('mouseenter', () => {
-      const html = `
-        <div class="omni-tooltip-title-row">
-          <span class="omni-tooltip-title">OmniSidecar</span>
-          <span class="omni-tooltip-badge">v1.5.0</span>
-        </div>
-        <div class="omni-tooltip-desc">Suite universal para el panel auxiliar de Antigravity 2.0</div>
-        <div class="omni-tooltip-bullets">
-          <div>• Modelos 3D WebGL (STL, OBJ, GLTF, GLB)</div>
-          <div>• Suite interactiva de edición y firma de PDF</div>
-          <div>• Visor de imágenes con Pan & Zoom</div>
-          <div>• Editor de código CodeMirror 6 & Live Preview</div>
-        </div>
-        <div class="omni-tooltip-path">github.com/cared/antigravity-omnisidecar</div>
-        <div class="omni-tooltip-hint">Haz clic para abrir Acerca de...</div>
-      `;
-      showOmniTooltip(html, brandLogoBtn, 'below');
+    brandLogoBtn.addEventListener('mouseenter', (e) => {
+      showPanelAboutTooltip(e.currentTarget);
     });
-    brandLogoBtn.addEventListener('mouseleave', hideOmniTooltip);
+    brandLogoBtn.addEventListener('mouseleave', () => {
+      hidePanelAboutTooltip();
+    });
   }
+
+  panelTooltipEl.addEventListener('mouseenter', () => {
+    if (panelTooltipHideTimer) clearTimeout(panelTooltipHideTimer);
+  });
+  panelTooltipEl.addEventListener('mouseleave', () => {
+    hidePanelAboutTooltip();
+  });
 
   if (explorerFileList) {
     explorerFileList.addEventListener('scroll', hideOmniTooltip);
