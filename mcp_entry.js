@@ -32,8 +32,8 @@ rl.on('line', (line) => {
         protocolVersion: '2024-11-05',
         capabilities: { tools: {} },
         serverInfo: {
-          name: 'workspace_studio_mcp',
-          version: '1.0.0'
+          name: 'omnisidecar_mcp',
+          version: '1.5.0'
         }
       });
       return;
@@ -47,14 +47,27 @@ rl.on('line', (line) => {
       sendResponse(id, {
         tools: [
           {
-            name: 'open_workspace_studio',
-            description: 'Abre Workspace Studio (editor HTML/CSS, live preview y visor PDF) en el panel auxiliar.',
+            name: 'open_omnisidecar',
+            description: 'Abre OmniSidecar (suite universal para modelos 3D, PDF, imágenes con pan & zoom, CodeMirror 6 y live preview) en el panel auxiliar.',
             inputSchema: {
               type: 'object',
               properties: {
                 filePath: {
                   type: 'string',
-                  description: 'Ruta opcional del archivo a abrir directamente en Workspace Studio.'
+                  description: 'Ruta opcional del archivo a abrir directamente en OmniSidecar.'
+                }
+              }
+            }
+          },
+          {
+            name: 'open_workspace_studio',
+            description: 'Alias compatible para abrir OmniSidecar en el panel auxiliar.',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                filePath: {
+                  type: 'string',
+                  description: 'Ruta opcional del archivo a abrir.'
                 }
               }
             }
@@ -66,24 +79,23 @@ rl.on('line', (line) => {
 
     if (msg.method === 'tools/call') {
       const toolName = msg.params?.name;
-      if (toolName === 'open_workspace_studio') {
+      if (toolName === 'open_omnisidecar' || toolName === 'open_workspace_studio') {
         sendResponse(id, {
           content: [
             {
               type: 'text',
-              text: 'Workspace Studio está activo y disponible en el panel auxiliar.'
+              text: 'OmniSidecar está activo y disponible en el panel auxiliar de Antigravity 2.0.'
             }
           ]
         });
         return;
       }
-      sendResponse(id, null, { code: -32601, message: `Herramienta desconocida: ${toolName}` });
+      sendResponse(id, null, { code: -32601, message: `Tool not found: ${toolName}` });
       return;
     }
 
-    // Método no encontrado genérico
-    sendResponse(id, null, { code: -32601, message: `Método no soportado: ${msg.method}` });
+    sendResponse(id, null, { code: -32601, message: `Method not found: ${msg.method}` });
   } catch (err) {
-    sendResponse(null, null, { code: -32700, message: 'Parse error: ' + err.message });
+    sendResponse(null, null, { code: -32700, message: `Parse error: ${err.message}` });
   }
 });
