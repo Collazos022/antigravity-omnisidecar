@@ -370,20 +370,43 @@ body, html {
   display: flex !important;
 }
 
+/* Divisor Redimensionable de la Columna del Explorador con el Mouse */
+.sidebar-resizer {
+  width: 5px;
+  cursor: ew-resize;
+  background-color: transparent;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 20;
+  margin-right: -2px;
+  margin-left: -3px;
+  transition: background-color 0.15s ease;
+}
+
+.sidebar-resizer:hover,
+.sidebar-resizer.resizing {
+  background-color: #3b82f6 !important;
+}
+
+.sidebar-resizer.collapsed {
+  display: none !important;
+}
+
 /* Panel Lateral Derecho de Archivos (Workspace Explorer) */
 .workspace-explorer-sidebar {
   display: flex;
   flex-direction: column;
   width: 230px;
+  min-width: 120px;
+  max-width: 650px;
   background-color: var(--bg-sidebar);
   border-left: 1px solid var(--border-color);
   flex-shrink: 0;
-  transition: width 0.15s ease, opacity 0.15s ease;
   overflow: hidden;
 }
 
 .workspace-explorer-sidebar.collapsed {
-  display: none;
+  display: none !important;
 }
 
 .explorer-header {
@@ -404,7 +427,7 @@ body, html {
   border-radius: 4px;
   cursor: pointer;
   transition: background-color 0.15s ease;
-  max-width: calc(100% - 64px);
+  max-width: calc(100% - 36px);
   min-width: 0;
 }
 

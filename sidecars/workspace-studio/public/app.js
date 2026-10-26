@@ -1,5 +1,5 @@
 // ==========================================================
-// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.2
+// WORKSPACE STUDIO - CONTROLADOR FRONTEND v1.3.3
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -36,11 +36,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const unsavedDot = document.getElementById('unsavedDot');
   const btnToggleExplorer = document.getElementById('btnToggleExplorer');
 
-  // Panel lateral de archivos (Workspace Explorer)
+  // Panel lateral de archivos (Workspace Explorer) y Divisor Redimensionable
   const workspaceExplorerSidebar = document.getElementById('workspaceExplorerSidebar');
+  const sidebarResizer = document.getElementById('sidebarResizer');
   const explorerTitle = document.getElementById('explorerTitle');
   const btnChangeWorkspace = document.getElementById('btnChangeWorkspace');
-  const btnSwitchWorkspace = document.getElementById('btnSwitchWorkspace');
   const explorerFileList = document.getElementById('explorerFileList');
 
   // Modal de Selección y Cambio de Workspace
@@ -359,57 +359,81 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderFileExplorer() {
     explorerFileList.innerHTML = '';
 
-    const rootFullPath = currentWorkspacePath || 'root';
-    const isRootExpanded = expandedFolders.has(rootFullPath);
-
-    const rootNode = document.createElement('div');
-    rootNode.className = 'tree-node';
-
-    const rootRow = document.createElement('div');
-    rootRow.className = 'tree-row tree-folder';
-    rootRow.style.paddingLeft = '6px';
-
-    const rootFolderIcon = document.createElement('span');
-    rootFolderIcon.className = 'tree-icon tree-icon-folder';
-    rootFolderIcon.innerHTML = `<i class="codicon ${isRootExpanded ? 'codicon-folder-opened' : 'codicon-folder'}"></i>`;
-
-    const rootLabel = document.createElement('span');
-    rootLabel.className = 'tree-label';
-    rootLabel.textContent = currentWorkspaceName;
-    rootLabel.title = currentWorkspacePath;
-
-    rootRow.appendChild(rootFolderIcon);
-    rootRow.appendChild(rootLabel);
-
-    const rootChildren = document.createElement('div');
-    rootChildren.className = 'tree-children' + (isRootExpanded ? '' : ' collapsed');
-
-    if (workspaceTree.length === 0) {
-      rootChildren.innerHTML = '<div style="padding: 6px 18px; font-size: 11px; color: var(--text-muted);">Sin archivos</div>';
-    } else {
-      workspaceTree.forEach(node => {
-        renderTreeNode(node, rootChildren, 1);
-      });
+    if (!workspaceTree || workspaceTree.length === 0) {
+      explorerFileList.innerHTML = '<div style="padding: 10px 14px; font-size: 11px; color: var(--text-muted);">Sin archivos en el proyecto</div>';
+      return;
     }
 
-    rootRow.addEventListener('click', () => {
-      if (expandedFolders.has(rootFullPath)) {
-        expandedFolders.delete(rootFullPath);
-      } else {
-        expandedFolders.add(rootFullPath);
+    // Renderizar directamente los documentos y subcarpetas de primer nivel del repo
+    workspaceTree.forEach(node => {
+      renderTreeNode(node, explorerFileList, 0);
+    });
+  }
+
+  // ==========================================================
+  // REDIMENSIONAMIENTO DEL EXPLORADOR CON EL MOUSE (RESIZER)
+  // ==========================================================
+  let isResizingSidebar = false;
+  let startX = 0;
+  let startWidth = 230;
+
+  // Restaurar ancho recordado de la columna si existe en localStorage
+  try {
+    const savedWidth = localStorage.getItem('ws_sidebar_width');
+    if (savedWidth) {
+      const parsed = parseInt(savedWidth, 10);
+      if (parsed >= 120 && parsed <= 700) {
+        workspaceExplorerSidebar.style.width = `${parsed}px`;
       }
-      renderFileExplorer();
+    }
+  } catch (_) {}
+
+  if (sidebarResizer) {
+    sidebarResizer.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      isResizingSidebar = true;
+      startX = e.clientX;
+      startWidth = workspaceExplorerSidebar.getBoundingClientRect().width;
+      sidebarResizer.classList.add('resizing');
+      document.body.style.cursor = 'ew-resize';
+      document.body.style.userSelect = 'none';
     });
 
-    rootNode.appendChild(rootRow);
-    rootNode.appendChild(rootChildren);
-    explorerFileList.appendChild(rootNode);
+    window.addEventListener('mousemove', (e) => {
+      if (!isResizingSidebar) return;
+      // Arrastrar hacia la izquierda ensancha la columna derecha
+      const delta = startX - e.clientX;
+      let newWidth = startWidth + delta;
+      const minW = 120;
+      const maxW = Math.min(650, window.innerWidth - 180);
+      if (newWidth < minW) newWidth = minW;
+      if (newWidth > maxW) newWidth = maxW;
+
+      workspaceExplorerSidebar.style.width = `${newWidth}px`;
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!isResizingSidebar) return;
+      isResizingSidebar = false;
+      sidebarResizer.classList.remove('resizing');
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      try {
+        const finalWidth = parseInt(workspaceExplorerSidebar.style.width, 10);
+        if (finalWidth) {
+          localStorage.setItem('ws_sidebar_width', finalWidth);
+        }
+      } catch (_) {}
+    });
   }
 
   // Alternar visibilidad del panel lateral de archivos
   btnToggleExplorer.addEventListener('click', () => {
     const isCollapsed = workspaceExplorerSidebar.classList.toggle('collapsed');
     btnToggleExplorer.classList.toggle('active', !isCollapsed);
+    if (sidebarResizer) {
+      sidebarResizer.classList.toggle('collapsed', isCollapsed);
+    }
   });
 
   // Mapa de extensiones para Prism
@@ -473,10 +497,9 @@ document.addEventListener('DOMContentLoaded', () => {
         explorerTitle.title = `Workspace: ${currentWorkspacePath} (Clic para cambiar)`;
       }
 
-      // Por defecto, solo abrir la raíz del workspace (carpetas y subcarpetas inician cerradas)
+      // Las subcarpetas inician cerradas por defecto
       if (!defaultFoldersInitialized) {
         expandedFolders.clear();
-        expandedFolders.add(currentWorkspacePath);
         defaultFoldersInitialized = true;
       }
 
@@ -1865,10 +1888,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (btnChangeWorkspace) {
     btnChangeWorkspace.addEventListener('click', openWorkspaceModal);
-  }
-
-  if (btnSwitchWorkspace) {
-    btnSwitchWorkspace.addEventListener('click', openWorkspaceModal);
   }
 
   if (btnWorkspaceModalClose) {

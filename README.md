@@ -1,10 +1,10 @@
-# 💻 Workspace Studio v1.3.2
+# 💻 Workspace Studio v1.3.3
 
-[![Version](https://img.shields.io/badge/version-v1.3.2-blue.svg)](https://semver.org)
+[![Version](https://img.shields.io/badge/version-v1.3.3-blue.svg)](https://semver.org)
 [![Platform](https://img.shields.io/badge/platform-Antigravity%202.0-orange.svg)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> Suite de desarrollo y visualización para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Permite editar código con **CodeMirror 6** (code folding, soporte Markdown y formateador inteligente de tablas), alternar entre código y vista previa (HTML y Markdown), suite de **edición interactiva de documentos PDF con pdf-lib** (texto, whiteout/corrector, formas, resaltador y firmas PNG), consultar documentos PDF directamente dentro de la aplicación, **selector y detección dinámica de Workspace/repositorios de Antigravity sin rutas quemadas**, explorar carpetas y subcarpetas jerárquicas y ejecutar acciones rápidas de archivo.
+> Suite de desarrollo y visualización para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Permite editar código con **CodeMirror 6** (code folding, soporte Markdown y formateador inteligente de tablas), alternar entre código y vista previa (HTML y Markdown), suite de **edición interactiva de documentos PDF con pdf-lib** (texto, whiteout/corrector, formas, resaltador y firmas PNG), consultar documentos PDF directamente dentro de la aplicación, selector y detección dinámica de Workspace sin rutas quemadas, **redimensionamiento del panel lateral con el mouse (splitter)**, listado directo de archivos sin nodo raíz duplicado y acciones rápidas de archivo.
 
 ---
 
@@ -13,11 +13,12 @@
 | Característica | Descripción |
 | :--- | :--- |
 | **🚀 CodeMirror 6 Moderno** | Editor modular con plegado de código (*Code Folding*), números de línea, bracket matching, autocierre de etiquetas/llaves y tema dark `#121212`. |
+| **↔️ Redimensionamiento con el Mouse** | Divisor horizontal interactivo (*splitter / resizer*) que permite ensanchar o estrechar la columna del explorador arrastrando con el mouse, recordando el ancho elegido. |
+| **📁 Explorador Jerárquico Directo** | Visualización limpia de documentos y subcarpetas del repositorio en primer nivel sin nodo raíz duplicado en la lista (el nombre se visualiza en la cabecera interactiva). |
 | **📁 Selector Dinámico de Workspace** | Detección automática del repositorio activo del proyecto en Antigravity (`ANTIGRAVITY_PROJECT_ID`), historial de proyectos recientes y modal para cambiar de carpeta o repositorio con un clic. |
 | **📝 Soporte Completo Markdown (.md)** | Edición con resaltado de sintaxis y vista previa renderizada en vivo con estilos GFM Dark GitHub. |
 | **📊 Editor de Tablas Markdown** | Formateador y alineador automático de tablas estilo `inkdrop-table-editor`, navegación celda a celda con <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> e inserción de filas (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>). |
 | **📑 Suite de Edición de PDFs** | Edición interactiva de documentos `.pdf` con `pdf-lib`: inserción/edición de cajas de texto, corrector blanco (*whiteout*), formas, resaltador, firmas PNG y guardado en disco con <kbd>Ctrl</kbd>+<kbd>S</kbd>. |
-| **📁 Explorador Jerárquico de Carpetas** | Navegación multinivel con plegado y desplegado de directorios (*fold/unfold*), idéntico al toggle sidebar de `openFile`. |
 | **⚡ Acciones Rápidas Horizontales** | Iconos individuales para Copiar contenido, Copiar ruta, Búsqueda (<kbd>Ctrl</kbd>+<kbd>F</kbd>) y Abrir en Explorador de Windows. |
 | **💾 Guardado Directo en Disco** | Botón interactivo de guardado y atajo <kbd>Ctrl</kbd> + <kbd>S</kbd> que actualiza el archivo en el sistema de archivos real. |
 | **🌐 Vista Previa en Navegador** | Alterna entre código HTML y su renderizado interactivo con recarga automática al guardar (*Hot Reload*). |

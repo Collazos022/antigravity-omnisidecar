@@ -2,6 +2,21 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.3.3] - 2026-10-25
+
+### ✨ Redimensionamiento de Panel, Explorador Directo y Limpieza de UI
+- **Redimensionamiento Fluido de la Columna de Archivos (Splitter con el Mouse)**:
+  - Incorporación de un divisor vertical interactivo (`#sidebarResizer`) entre el área central de trabajo y el panel del explorador.
+  - Ajuste en tiempo real del ancho con el mouse mediante arrastre horizontal (con límites min 120px / max 650px).
+  - Persistencia del ancho personalizado en `localStorage` (`ws_sidebar_width`) para conservar la dimensión entre aperturas del panel.
+  - Sincronización con el botón de alternancia de vista (`btnToggleExplorer`).
+- **Exploración Directa de Archivos y Subcarpetas (Sin Carpeta Raíz Duplicada)**:
+  - Eliminación del nodo raíz redundante en la lista de archivos. Dado que el nombre y ruta del repositorio activo ya se presentan de forma clara y accesible en la cabecera del explorador, el listado ahora expone directamente los archivos y subcarpetas del repositorio en primer nivel.
+  - Mantenimiento del comportamiento de inicio: todas las subcarpetas arrancan colapsadas/cerradas por defecto.
+- **Simplificación y Limpieza de la Cabecera del Explorador**:
+  - Removido el botón redundante de cambio de carpeta junto al icono de actualizar.
+  - La acción de alternar o seleccionar un nuevo espacio de trabajo se realiza de forma limpia haciendo clic directamente sobre el título del repositorio (`#btnChangeWorkspace`).
+
 ## [v1.3.2] - 2026-10-25
 
 ### ✨ Detección Dinámica de Workspace y Selector Interactivo de Proyectos
