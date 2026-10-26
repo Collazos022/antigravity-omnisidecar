@@ -1549,9 +1549,168 @@ body, html {
   left: 0;
   right: auto;
   transform: none;
+  white-space: pre-line;
+  width: max-content;
+  max-width: 290px;
+  line-height: 1.45;
+  text-align: left;
+  padding: 8px 10px;
 }
 .brand-container[data-tooltip]:hover::after {
   transform: translateY(2px);
+}
+
+/* ==========================================================
+   MODAL ACERCA DE OMNISIDECAR (G-Helper Style)
+   ========================================================== */
+.modal-card.about-modal-card {
+  max-width: 480px;
+  width: 92%;
+  padding: 18px 20px;
+  gap: 14px;
+}
+
+.about-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.about-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.about-app-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: -0.2px;
+}
+
+.about-version-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: #58a6ff;
+  background-color: rgba(56, 139, 253, 0.15);
+  border: 1px solid rgba(56, 139, 253, 0.3);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.about-platform-badge {
+  font-size: 10px;
+  font-weight: 600;
+  color: #ff9800;
+  background-color: rgba(255, 152, 0, 0.12);
+  border: 1px solid rgba(255, 152, 0, 0.25);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.about-description {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.about-description strong, .about-description em {
+  color: var(--text-main);
+}
+
+.about-features-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.about-features-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background-color: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.about-feature-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.about-feature-item strong {
+  color: var(--text-main);
+}
+
+.about-feature-icon {
+  font-size: 13px;
+  line-height: 1;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.about-repo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background-color: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.about-repo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.about-repo-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.about-repo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #58a6ff;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.about-repo-link:hover {
+  color: #79c0ff;
+  text-decoration: underline;
+}
+
+.about-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.about-license-text {
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 /* ==========================================================

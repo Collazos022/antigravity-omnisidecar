@@ -52,6 +52,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnWorkspaceApply = document.getElementById('btnWorkspaceApply');
   const recentWorkspacesList = document.getElementById('recentWorkspacesList');
 
+  // Modal Acerca de OmniSidecar
+  const brandLogoBtn = document.getElementById('brandLogoBtn');
+  const aboutModal = document.getElementById('aboutModal');
+  const btnAboutModalClose = document.getElementById('btnAboutModalClose');
+  const btnAboutOk = document.getElementById('btnAboutOk');
+
   // Vistas principales
   const viewEmpty = document.getElementById('viewEmpty');
   const viewCode = document.getElementById('viewCode');
@@ -2254,6 +2260,37 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Control del modal Acerca de OmniSidecar
+  function openAboutModal() {
+    if (aboutModal) {
+      aboutModal.style.display = 'flex';
+    }
+  }
+
+  function closeAboutModal() {
+    if (aboutModal) {
+      aboutModal.style.display = 'none';
+    }
+  }
+
+  if (brandLogoBtn) {
+    brandLogoBtn.addEventListener('click', openAboutModal);
+  }
+
+  if (btnAboutModalClose) {
+    btnAboutModalClose.addEventListener('click', closeAboutModal);
+  }
+
+  if (btnAboutOk) {
+    btnAboutOk.addEventListener('click', closeAboutModal);
+  }
+
+  if (aboutModal) {
+    aboutModal.addEventListener('click', (e) => {
+      if (e.target === aboutModal) closeAboutModal();
+    });
+  }
+
   // Atajos globales de teclado
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
@@ -2274,7 +2311,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (ok) showToast('✓ Tabla Markdown formateada');
       }
     } else if (e.key === 'Escape') {
-      if (workspaceModal && workspaceModal.style.display !== 'none') {
+      if (aboutModal && aboutModal.style.display !== 'none') {
+        closeAboutModal();
+      } else if (workspaceModal && workspaceModal.style.display !== 'none') {
         closeWorkspaceModal();
       } else if (editorSearchBox && editorSearchBox.style.display !== 'none') {
         closeSearch();

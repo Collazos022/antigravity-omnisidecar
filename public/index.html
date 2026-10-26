@@ -12,8 +12,8 @@
     <!-- Barra Superior de Herramientas Estilo Antigravity / openFile -->
     <header class="studio-header">
       <div class="header-left">
-        <!-- 1. Logotipo oficial de OmniSidecar (tooltip con nombre y versión) -->
-        <div class="brand-container action-btn" id="brandLogoBtn" data-tooltip="OmniSidecar v1.5.0">
+        <!-- 1. Logotipo oficial de OmniSidecar (tooltip con nombre, versión, repo y acción) -->
+        <div class="brand-container action-btn" id="brandLogoBtn" data-tooltip="OmniSidecar v1.5.0&#10;• Suite universal: 3D, PDF, Imágenes y Código&#10;• Repo: github.com/cared/antigravity-omnisidecar&#10;(Clic para abrir Acerca de...)">
           <img src="logo.svg" class="brand-logo" width="18" height="18" alt="OmniSidecar" aria-hidden="true">
         </div>
 
@@ -378,6 +378,70 @@
               <!-- Cargado dinámicamente -->
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Diálogo Modal Acerca de OmniSidecar -->
+    <div id="aboutModal" class="modal-backdrop" style="display: none;">
+      <div class="modal-card about-modal-card">
+        <div class="modal-header">
+          <div class="modal-header-left">
+            <img src="logo.svg" class="about-logo" width="20" height="20" alt="OmniSidecar">
+            <span class="modal-title">Acerca de OmniSidecar</span>
+          </div>
+          <button id="btnAboutModalClose" class="action-btn modal-close-btn" data-tooltip="Cerrar">
+            <i class="codicon codicon-close"></i>
+          </button>
+        </div>
+        <div class="modal-body about-modal-body">
+          <div class="about-identity">
+            <div class="about-title-row">
+              <span class="about-app-name">OmniSidecar</span>
+              <span class="about-version-badge">v1.5.0</span>
+              <span class="about-platform-badge">Antigravity 2.0</span>
+            </div>
+            <p class="about-description">
+              Suite universal de desarrollo, modelado CAD/3D e inspección interactiva para el <strong>Auxiliary Pane</strong> de Google Antigravity 2.0. Diseñada bajo la filosofía minimalista <em>G-Helper</em> (100% offline, ultra-ligera y sin telemetría).
+            </p>
+          </div>
+
+          <div class="about-features-section">
+            <div class="about-features-title">Capacidades Integradas:</div>
+            <div class="about-features-grid">
+              <div class="about-feature-item">
+                <span class="about-feature-icon">🧊</span>
+                <div class="about-feature-text"><strong>Visor 3D WebGL:</strong> Inspección de piezas STL, OBJ, GLTF y GLB con cotas métricas ($X \times Y \times Z$ mm), órbita 360°, modo alámbrico y centrado automático.</div>
+              </div>
+              <div class="about-feature-item">
+                <span class="about-feature-icon">📑</span>
+                <div class="about-feature-text"><strong>Suite PDF Interactiva:</strong> Lectura y maquetación de PDFs con texto tipográfico ("T"), corrector blanco (*whiteout*), formas y firmas PNG.</div>
+              </div>
+              <div class="about-feature-item">
+                <span class="about-feature-icon">🖼️</span>
+                <div class="about-feature-text"><strong>Visor de Imágenes:</strong> Paneo suave mediante arrastre, zoom centrado hacia el cursor y atajo universal <kbd>Ctrl</kbd> + <kbd>0</kbd>.</div>
+              </div>
+              <div class="about-feature-item">
+                <span class="about-feature-icon">🚀</span>
+                <div class="about-feature-text"><strong>Editor de Código & Live Preview:</strong> CodeMirror 6 con resaltado sintáctico, tablas interactivas Markdown y recarga automática.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="about-repo-card">
+            <div class="about-repo-header">
+              <span class="about-repo-label">Repositorio GitHub Oficial:</span>
+              <a href="https://github.com/cared/antigravity-omnisidecar" target="_blank" rel="noopener noreferrer" class="about-repo-link" id="aboutRepoLink" data-tooltip="Abrir repositorio en GitHub">
+                <i class="codicon codicon-github"></i>
+                <span>cared/antigravity-omnisidecar</span>
+                <i class="codicon codicon-link-external"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer about-modal-footer">
+          <span class="about-license-text">Licencia MIT © 2026 cared</span>
+          <button id="btnAboutOk" class="modal-btn primary">Cerrar</button>
         </div>
       </div>
     </div>
