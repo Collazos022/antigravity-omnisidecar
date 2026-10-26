@@ -3,17 +3,17 @@
   "args": [
     "server.js"
   ],
-  "description": "Suite universal Antigravity-OmniSidecar para el panel auxiliar: visor 3D (STL, OBJ, GLTF), visor de imágenes, visor de PDF y live preview de código",
-  "display_name": "Antigravity-OmniSidecar",
+  "description": "Suite universal Antigravity OmniSidecar para el panel auxiliar: visor 3D (STL, OBJ, GLTF), visor de imágenes, visor de PDF y live preview de código",
+  "display_name": "Antigravity OmniSidecar",
   "has_web_ui": true,
   "restart_policy": "always",
   "ui_config": {
-    "display_name": "Antigravity-OmniSidecar",
+    "display_name": "Antigravity OmniSidecar",
     "views": [
       {
         "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
         "path": "/index.html",
-        "title": "Antigravity-OmniSidecar"
+        "title": "Antigravity OmniSidecar"
       }
     ]
   }
