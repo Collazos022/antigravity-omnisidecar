@@ -190,12 +190,25 @@ body, html {
 .brand-container {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 26px;
+  gap: 6px;
   height: 26px;
+  padding: 0 6px 0 4px;
   cursor: pointer;
   border-radius: 6px;
   flex-shrink: 0;
+  transition: background-color 0.1s ease;
+}
+
+.brand-container:hover {
+  background-color: var(--btn-hover-bg);
+}
+
+.brand-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  letter-spacing: -0.2px;
+  white-space: nowrap;
 }
 
 .brand-logo {
@@ -1545,19 +1558,128 @@ body, html {
   transform: translateY(2px);
 }
 
-.brand-container[data-tooltip]::after {
-  left: 0;
-  right: auto;
-  transform: none;
-  white-space: pre-line;
-  width: max-content;
-  max-width: 290px;
-  line-height: 1.45;
-  text-align: left;
-  padding: 8px 10px;
+#brandLogoBtn::after {
+  display: none !important;
 }
-.brand-container[data-tooltip]:hover::after {
+
+/* ==========================================================
+   TOOLTIP FLOTANTE GLOBAL MULTILÍNEA ESTILO ANTIGRAVITY
+   ========================================================== */
+.omni-floating-tooltip {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  background-color: var(--tooltip-bg);
+  color: var(--tooltip-text);
+  border: 1px solid var(--tooltip-border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+  padding: 8px 10px;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  line-height: 1.45;
+  max-width: 330px;
+  word-break: break-word;
+  opacity: 0;
   transform: translateY(2px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.omni-floating-tooltip.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.omni-tooltip-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.omni-tooltip-title {
+  font-weight: 600;
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.omni-tooltip-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: rgba(56, 139, 253, 0.15);
+  color: #58a6ff;
+  border: 1px solid rgba(56, 139, 253, 0.3);
+}
+
+.omni-tooltip-badge.type-3d {
+  background-color: rgba(0, 212, 170, 0.15);
+  color: #00d4aa;
+  border-color: rgba(0, 212, 170, 0.3);
+}
+
+.omni-tooltip-badge.type-pdf {
+  background-color: rgba(244, 67, 54, 0.15);
+  color: #ff6b6b;
+  border-color: rgba(244, 67, 54, 0.3);
+}
+
+.omni-tooltip-badge.type-img {
+  background-color: rgba(255, 152, 0, 0.15);
+  color: #ffa726;
+  border-color: rgba(255, 152, 0, 0.3);
+}
+
+.omni-tooltip-badge.type-code {
+  background-color: rgba(156, 39, 176, 0.15);
+  color: #ba68c8;
+  border-color: rgba(156, 39, 176, 0.3);
+}
+
+.omni-tooltip-badge.type-folder {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #cccccc;
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.omni-tooltip-path {
+  font-family: var(--font-code);
+  font-size: 10px;
+  color: #9d9d9d;
+  word-break: break-all;
+  margin-top: 3px;
+}
+
+.omni-tooltip-desc {
+  font-size: 11px;
+  color: #cccccc;
+  line-height: 1.4;
+  margin: 3px 0;
+}
+
+.omni-tooltip-bullets {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0;
+  font-size: 11px;
+  color: #b0b0b0;
+}
+
+.omni-tooltip-bullets div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.omni-tooltip-hint {
+  font-size: 10px;
+  font-style: italic;
+  color: #888888;
+  margin-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 4px;
 }
 
 /* ==========================================================

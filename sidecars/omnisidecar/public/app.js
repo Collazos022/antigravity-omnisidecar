@@ -58,6 +58,59 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnAboutModalClose = document.getElementById('btnAboutModalClose');
   const btnAboutOk = document.getElementById('btnAboutOk');
 
+  // Tooltip flotante global multilínea
+  const omniFloatingTooltip = document.getElementById('omniFloatingTooltip');
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function showOmniTooltip(html, targetEl, placement = 'auto') {
+    if (!omniFloatingTooltip) return;
+    omniFloatingTooltip.innerHTML = html;
+    omniFloatingTooltip.style.display = 'block';
+
+    const rect = targetEl.getBoundingClientRect();
+    const tipRect = omniFloatingTooltip.getBoundingClientRect();
+
+    let top = rect.bottom + 6;
+    let left = rect.left;
+
+    if (placement === 'right') {
+      top = rect.top - 2;
+      left = rect.right + 12;
+      if (left + tipRect.width > window.innerWidth - 10) {
+        left = Math.max(10, rect.left + 24);
+        top = rect.bottom + 4;
+      }
+    } else if (placement === 'below') {
+      top = rect.bottom + 6;
+      left = rect.left;
+      if (left + tipRect.width > window.innerWidth - 10) {
+        left = window.innerWidth - tipRect.width - 10;
+      }
+    }
+
+    if (top + tipRect.height > window.innerHeight - 10) {
+      top = Math.max(10, window.innerHeight - tipRect.height - 10);
+    }
+    if (top < 10) top = 10;
+    if (left < 10) left = 10;
+
+    omniFloatingTooltip.style.top = `${top}px`;
+    omniFloatingTooltip.style.left = `${left}px`;
+    requestAnimationFrame(() => {
+      omniFloatingTooltip.classList.add('visible');
+    });
+  }
+
+  function hideOmniTooltip() {
+    if (!omniFloatingTooltip) return;
+    omniFloatingTooltip.classList.remove('visible');
+    omniFloatingTooltip.style.display = 'none';
+  }
+
   // Vistas principales
   const viewEmpty = document.getElementById('viewEmpty');
   const viewCode = document.getElementById('viewCode');
@@ -351,10 +404,22 @@ document.addEventListener('DOMContentLoaded', () => {
       const label = document.createElement('span');
       label.className = 'tree-label';
       label.textContent = node.name;
-      label.title = node.fullPath;
 
       rowEl.appendChild(folderIcon);
       rowEl.appendChild(label);
+
+      rowEl.addEventListener('mouseenter', () => {
+        const html = `
+          <div class="omni-tooltip-title-row">
+            <span class="omni-tooltip-title">${escapeHtml(node.name)}</span>
+            <span class="omni-tooltip-badge type-folder">Carpeta</span>
+          </div>
+          <div class="omni-tooltip-path">${escapeHtml(node.fullPath)}</div>
+          <div class="omni-tooltip-hint">${isExpanded ? 'Clic para contraer carpeta' : 'Clic para expandir carpeta'}</div>
+        `;
+        showOmniTooltip(html, rowEl, 'right');
+      });
+      rowEl.addEventListener('mouseleave', hideOmniTooltip);
 
       const childrenContainer = document.createElement('div');
       childrenContainer.className = 'tree-children' + (isExpanded ? '' : ' collapsed');
@@ -367,6 +432,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       rowEl.addEventListener('click', (e) => {
         e.stopPropagation();
+        hideOmniTooltip();
         if (expandedFolders.has(node.fullPath)) {
           expandedFolders.delete(node.fullPath);
         } else {
@@ -385,13 +451,59 @@ document.addEventListener('DOMContentLoaded', () => {
       const label = document.createElement('span');
       label.className = 'tree-label';
       label.textContent = node.name;
-      label.title = node.fullPath;
 
       rowEl.appendChild(fileIcon);
       rowEl.appendChild(label);
 
+      rowEl.addEventListener('mouseenter', () => {
+        let badgeClass = 'type-code';
+        let typeLabel = 'Archivo';
+        let hintText = 'Clic para abrir en el editor';
+        const ext = (node.ext || '').toLowerCase();
+
+        if (['.stl', '.obj', '.gltf', '.glb'].includes(ext)) {
+          badgeClass = 'type-3d';
+          typeLabel = `Modelo 3D ${ext.slice(1).toUpperCase()}`;
+          hintText = 'Clic para inspeccionar 3D y cotas métricas';
+        } else if (ext === '.pdf') {
+          badgeClass = 'type-pdf';
+          typeLabel = 'Documento PDF';
+          hintText = 'Clic para visualizar y editar anotaciones';
+        } else if (['.png', '.jpg', '.jpeg', '.svg', '.webp', '.gif', '.ico', '.bmp', '.avif'].includes(ext)) {
+          badgeClass = 'type-img';
+          typeLabel = `Imagen ${ext.slice(1).toUpperCase()}`;
+          hintText = 'Clic para ver con Pan & Zoom';
+        } else if (ext === '.md' || ext === '.markdown') {
+          badgeClass = 'type-code';
+          typeLabel = 'Markdown GFM';
+          hintText = 'Clic para editar código o ver tablas';
+        } else if (ext === '.html' || ext === '.htm') {
+          badgeClass = 'type-code';
+          typeLabel = 'Documento HTML';
+          hintText = 'Clic para editar o ver Live Preview';
+        } else if (['.js', '.ts', '.json', '.css', '.py'].includes(ext)) {
+          badgeClass = 'type-code';
+          typeLabel = `Código ${ext.slice(1).toUpperCase()}`;
+          hintText = 'Clic para abrir en CodeMirror 6';
+        } else {
+          typeLabel = ext ? `Archivo ${ext.toUpperCase()}` : 'Archivo';
+        }
+
+        const html = `
+          <div class="omni-tooltip-title-row">
+            <span class="omni-tooltip-title">${escapeHtml(node.name)}</span>
+            <span class="omni-tooltip-badge ${badgeClass}">${typeLabel}</span>
+          </div>
+          <div class="omni-tooltip-path">${escapeHtml(node.fullPath)}</div>
+          <div class="omni-tooltip-hint">${hintText}</div>
+        `;
+        showOmniTooltip(html, rowEl, 'right');
+      });
+      rowEl.addEventListener('mouseleave', hideOmniTooltip);
+
       rowEl.addEventListener('click', (e) => {
         e.stopPropagation();
+        hideOmniTooltip();
         requestLoadFile(node);
       });
 
@@ -2274,7 +2386,33 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (brandLogoBtn) {
-    brandLogoBtn.addEventListener('click', openAboutModal);
+    brandLogoBtn.addEventListener('click', () => {
+      hideOmniTooltip();
+      openAboutModal();
+    });
+    brandLogoBtn.addEventListener('mouseenter', () => {
+      const html = `
+        <div class="omni-tooltip-title-row">
+          <span class="omni-tooltip-title">OmniSidecar</span>
+          <span class="omni-tooltip-badge">v1.5.0</span>
+        </div>
+        <div class="omni-tooltip-desc">Suite universal para el panel auxiliar de Antigravity 2.0</div>
+        <div class="omni-tooltip-bullets">
+          <div>• Modelos 3D WebGL (STL, OBJ, GLTF, GLB)</div>
+          <div>• Suite interactiva de edición y firma de PDF</div>
+          <div>• Visor de imágenes con Pan & Zoom</div>
+          <div>• Editor de código CodeMirror 6 & Live Preview</div>
+        </div>
+        <div class="omni-tooltip-path">github.com/cared/antigravity-omnisidecar</div>
+        <div class="omni-tooltip-hint">Haz clic para abrir Acerca de...</div>
+      `;
+      showOmniTooltip(html, brandLogoBtn, 'below');
+    });
+    brandLogoBtn.addEventListener('mouseleave', hideOmniTooltip);
+  }
+
+  if (explorerFileList) {
+    explorerFileList.addEventListener('scroll', hideOmniTooltip);
   }
 
   if (btnAboutModalClose) {
