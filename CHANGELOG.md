@@ -2,6 +2,25 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.4.1] - 2026-10-25
+
+### ✨ Botón de Recargar Archivo y Atajo Universal de Ajuste (<kbd>Ctrl</kbd> + <kbd>0</kbd>)
+- **Botón Recargar Documento (`#btnReloadDocument`)**:
+  - Incorporado botón interactivo en la cabecera principal junto al de Guardar (`<i class="codicon codicon-refresh"></i>`) para volver a cargar la versión actual del archivo directamente desde el disco, descartando cambios pendientes o refrescando ediciones externas en código, PDF, imágenes o modelos 3D.
+- **Atajo Universal de Ajuste y Centrado (<kbd>Ctrl</kbd> + <kbd>0</kbd>)**:
+  - Implementado atajo de teclado en todos los visores:
+    - **Visor 3D**: Centra el modelo y encuadra la cámara a vista isométrica óptima para visualizar la pieza tridimensional completa.
+    - **Visor de Imágenes**: Ajusta la imagen a la ventana (*Fit*) reseteando desplazamientos de paneo.
+    - **Visor PDF**: Ajusta el ancho de página a la anchura del contenedor (*Fit Width*).
+
+### 🐛 Corrección de Normales/Culling en OBJ y Transición Fluida entre Modelos 3D
+- **Sombreado Bidireccional (`side: THREE.DoubleSide`) y Recálculo de Normales**:
+  - Configurado `side: THREE.DoubleSide` en los materiales de STL, OBJ, GLTF y GLB para erradicar caras invisibles o invertidas cuando el archivo tiene un orden horario de vértices, y computadas normales de vértices automáticas.
+  - Corregido el archivo de prueba `piramide_muestra.obj` con normales orientadas hacia el exterior.
+- **Corrección de Error Fatal al Alternar entre Archivos 3D**:
+  - Eliminada llamada errónea `threeBBoxHelper.dispose()` (inexistente en `LineSegments` de Three.js r128) que lanzaba un `TypeError` no controlado, interrumpiendo la carga al cambiar de documento.
+  - Adopción de `fetch` nativo con `Cache-Control: no-cache` y parseo directo (`loader.parse()`), garantizando transiciones instantáneas y actualización impecable de la barra de cotas al cambiar entre cualquier modelo 3D.
+
 ## [v1.4.0] - 2026-10-25
 
 ### ✨ Visor Integrado de Modelos 3D WebGL (Three.js) - Fase 1: STL, OBJ, GLTF y GLB

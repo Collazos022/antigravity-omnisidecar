@@ -435,6 +435,9 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, {
         'Content-Type': mime,
         'Content-Length': stat.size,
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0',
         'Content-Disposition': `inline; filename="${encodeURIComponent(path.basename(resolved))}"`
       });
       const stream = fs.createReadStream(resolved);
