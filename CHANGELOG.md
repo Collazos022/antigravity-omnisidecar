@@ -2,6 +2,14 @@
 
 Todas las novedades notables de este proyecto están documentadas en este archivo según el estándar [SemVer](https://semver.org/lang/es/).
 
+## [v1.5.0] - 2026-10-26
+
+### 🚀 Nueva Identidad Oficial de Marca: OmniSidecar
+- **Bautizo y Renombramiento de la Suite**:
+  - Transformación integral del nombre del proyecto a **OmniSidecar**, reflejando su naturaleza multifacética ("Omni-": 3D, PDF, imágenes, código) y su rol como microservicio y compañero lateral ("-Sidecar") en el Auxiliary Pane de Antigravity 2.0.
+  - Sincronización de manifiestos (`package.json`, `plugin.json`, `sidecar.json`), cabecera de la interfaz, tooltips e indicadores de estado.
+  - Creación de 4 propuestas de logotipos vectoriales minimalistas y geométricos de alta fidelidad.
+
 ## [v1.4.2] - 2026-10-25
 
 ### 🎨 Colorimetría de la Lista de Archivos Idéntica a Open File (#9d9d9d)

@@ -1,10 +1,10 @@
-# 💻 Workspace Studio v1.4.2
+# 🚀 OmniSidecar v1.5.0
 
-[![Version](https://img.shields.io/badge/version-v1.4.2-blue.svg)](https://semver.org)
+[![Version](https://img.shields.io/badge/version-v1.5.0-blue.svg)](https://semver.org)
 [![Platform](https://img.shields.io/badge/platform-Antigravity%202.0-orange.svg)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> Suite de desarrollo y visualización para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Permite editar código con **CodeMirror 6** (code folding, soporte Markdown y formateador inteligente de tablas), alternar entre código y vista previa (HTML y Markdown), **visor integrado 3D WebGL (STL, OBJ, GLTF, GLB)** con órbita 360°, inspección de cotas métricas ($X \times Y \times Z$ mm), conteo de triángulos, rejilla base, modo alámbrico (*wireframe*), caja de límites (*bounding box*), selector de color y reproductor de animaciones, **visor integrado de imágenes con paneo/arrastre (*Pan & Zoom*)** (PNG, JPG, SVG, WebP, GIF, ICO), suite de **edición interactiva de documentos PDF con pdf-lib** (texto, whiteout/corrector, formas, resaltador y firmas PNG), consultar documentos PDF directamente dentro de la aplicación, selector y detección dinámica de Workspace sin rutas quemadas, redimensionamiento del panel lateral con el mouse (splitter), listado directo de archivos sin nodo raíz duplicado, botón de recargar archivo desde disco, atajo universal <kbd>Ctrl</kbd> + <kbd>0</kbd> para ajustar/centrar cualquier vista y acciones rápidas de archivo.
+> Suite universal de desarrollo, modelado e inspección para el **Auxiliary Pane (panel lateral)** de **Antigravity 2.0**. Reúne en un único espacio lateral interactivo: **visor 3D WebGL (STL, OBJ, GLTF, GLB)** con órbita 360°, cotas métricas ($X \times Y \times Z$ mm), conteo de triángulos, rejilla base y modo wireframe; **visor de imágenes con paneo y zoom fluido (*Pan & Zoom*)**; suite de **lectura y edición de documentos PDF** (anotaciones, texto "T", corrector blanco *whiteout*, formas y firmas PNG); editor de código avanzado **CodeMirror 6** (code folding y editor de tablas Markdown) con **vista previa en vivo (Live Preview HTML)**; explorador jerárquico de archivos con ancho ajustable por mouse (splitter); botón de recargar archivo desde disco y atajo universal <kbd>Ctrl</kbd> + <kbd>0</kbd> para ajustar/centrar cualquier vista.
 
 ---
 
