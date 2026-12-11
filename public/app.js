@@ -3169,30 +3169,67 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Helper reutilizable para abrir cualquier archivo por ruta (URL ?file= o evento remoto MCP)
+  function openFileByPath(rawPath, fromRemote = false) {
+    if (!rawPath) return;
+    const cleanPath = String(rawPath).replace(/^file:\/\/\/?/i, '');
+    const normalized = cleanPath.replace(/\//g, '\\').toLowerCase();
+    const match = allFiles.find(f =>
+      (f.fullPath && f.fullPath.toLowerCase() === normalized) ||
+      (f.relPath && f.relPath.toLowerCase() === cleanPath.toLowerCase())
+    );
+    if (match) {
+      requestLoadFile(match);
+      if (fromRemote) showToast(`📂 Abierto desde el chat: ${match.name}`);
+      return;
+    }
+    const name = cleanPath.split(/[\\/]/).pop() || cleanPath;
+    const dotIdx = name.lastIndexOf('.');
+    const ext = dotIdx >= 0 ? name.slice(dotIdx).toLowerCase() : '';
+    requestLoadFile({
+      type: 'file',
+      name: name,
+      relPath: name,
+      fullPath: cleanPath,
+      ext: ext
+    });
+    if (fromRemote) showToast(`📂 Abierto desde el chat: ${name}`);
+  }
+
+  // Receptor de apertura remota (MCP open_omnisidecar -> /api/open-file-event)
+  let lastHandledOpenEventTs = Date.now() - 15000;
+  let isCheckingOpenEvent = false;
+
+  async function checkRemoteOpenFileEvent() {
+    if (isCheckingOpenEvent || document.visibilityState === 'hidden') return;
+    isCheckingOpenEvent = true;
+    try {
+      const res = await fetch('/api/open-file-event', { cache: 'no-store' });
+      if (res.ok) {
+        const evt = await res.json();
+        if (evt && evt.path && typeof evt.timestamp === 'number' && evt.timestamp > lastHandledOpenEventTs) {
+          lastHandledOpenEventTs = evt.timestamp;
+          openFileByPath(evt.path, true);
+        }
+      }
+    } catch (_) {} finally {
+      isCheckingOpenEvent = false;
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      checkRemoteOpenFileEvent();
+    }
+  });
+
   // Inicialización limpia
   initCodeMirror();
   loadFiles().then(() => {
     if (initialFileParam) {
-      const cleanPath = initialFileParam.replace(/^file:\/\/\/?/i, '');
-      const normalized = cleanPath.replace(/\//g, '\\').toLowerCase();
-      const match = allFiles.find(f =>
-        (f.fullPath && f.fullPath.toLowerCase() === normalized) ||
-        (f.relPath && f.relPath.toLowerCase() === cleanPath.toLowerCase())
-      );
-      if (match) {
-        requestLoadFile(match);
-      } else {
-        const name = cleanPath.split(/[\\/]/).pop() || cleanPath;
-        const dotIdx = name.lastIndexOf('.');
-        const ext = dotIdx >= 0 ? name.slice(dotIdx).toLowerCase() : '';
-        requestLoadFile({
-          type: 'file',
-          name: name,
-          relPath: name,
-          fullPath: cleanPath,
-          ext: ext
-        });
-      }
+      openFileByPath(initialFileParam, false);
     }
+    checkRemoteOpenFileEvent();
+    setInterval(checkRemoteOpenFileEvent, 900);
   });
 });

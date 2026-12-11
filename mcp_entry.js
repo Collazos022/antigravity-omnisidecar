@@ -1,4 +1,25 @@
 const readline = require('readline');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+
+function getOpenFileRequestPath() {
+  return path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data', 'omnisidecar', 'open_file_request.json');
+}
+
+function enqueueOpenFileInSidecar(rawPath) {
+  const cleaned = String(rawPath || '').trim().replace(/^file:\/\/\/?/i, '');
+  if (!cleaned) return { ok: false, error: 'Ruta vacía' };
+  const resolved = path.resolve(decodeURIComponent(cleaned));
+  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+    return { ok: false, error: `Archivo no encontrado: ${resolved}` };
+  }
+  const reqPath = getOpenFileRequestPath();
+  fs.mkdirSync(path.dirname(reqPath), { recursive: true });
+  const payload = { path: resolved, timestamp: Date.now() };
+  fs.writeFileSync(reqPath, JSON.stringify(payload, null, 2), 'utf8');
+  return { ok: true, path: resolved, name: path.basename(resolved) };
+}
 
 const rl = readline.createInterface({
   input: process.stdin,
@@ -80,11 +101,32 @@ rl.on('line', (line) => {
     if (msg.method === 'tools/call') {
       const toolName = msg.params?.name;
       if (toolName === 'open_omnisidecar' || toolName === 'open_workspace_studio') {
+        const filePathArg = msg.params?.arguments?.filePath;
+        if (filePathArg) {
+          const result = enqueueOpenFileInSidecar(filePathArg);
+          if (!result.ok) {
+            sendResponse(id, {
+              isError: true,
+              content: [{ type: 'text', text: `No se pudo abrir en OmniSidecar: ${result.error}` }]
+            });
+            return;
+          }
+          sendResponse(id, {
+            content: [
+              {
+                type: 'text',
+                text: `Archivo "${result.name}" (${result.path}) enviado a OmniSidecar. Si el panel auxiliar no está visible, haz clic en [OmniSidecar](sidecar://antigravity-omnisidecar/omnisidecar/index.html) para enfocarlo.`
+              }
+            ]
+          });
+          return;
+        }
+
         sendResponse(id, {
           content: [
             {
               type: 'text',
-              text: 'Antigravity OmniSidecar está activo y disponible en el panel auxiliar de Antigravity 2.0.'
+              text: 'Antigravity OmniSidecar está activo y disponible en el panel auxiliar: [OmniSidecar](sidecar://antigravity-omnisidecar/omnisidecar/index.html).'
             }
           ]
         });

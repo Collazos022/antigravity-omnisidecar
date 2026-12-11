@@ -356,6 +356,28 @@ const MIME_TYPES = {
 // Última marca de tiempo de guardado (para live reload)
 let lastSaveTimestamp = Date.now();
 
+// Canal de apertura remota de archivos (MCP -> Sidecar UI)
+let latestOpenFileEvent = { path: null, timestamp: 0 };
+
+function getOpenFileRequestPath() {
+  return path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data', 'omnisidecar', 'open_file_request.json');
+}
+
+function readLatestOpenFileEvent() {
+  let result = latestOpenFileEvent;
+  try {
+    const reqPath = getOpenFileRequestPath();
+    if (fs.existsSync(reqPath)) {
+      const raw = JSON.parse(fs.readFileSync(reqPath, 'utf8'));
+      if (raw && raw.path && typeof raw.timestamp === 'number' && raw.timestamp > (result.timestamp || 0)) {
+        result = { path: raw.path, timestamp: raw.timestamp };
+        latestOpenFileEvent = result;
+      }
+    }
+  } catch (_) {}
+  return result;
+}
+
 const server = http.createServer((req, res) => {
   const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
   const pathname = parsedUrl.pathname;
@@ -626,6 +648,53 @@ const server = http.createServer((req, res) => {
   if (pathname === '/api/live-status' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ lastSaveTimestamp: lastSaveTimestamp }));
+    return;
+  }
+
+  // API: Solicitar apertura remota de un archivo en el panel OmniSidecar (desde MCP o herramientas externas)
+  if (pathname === '/api/open-file' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        if (!data || !data.path || typeof data.path !== 'string') {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: 'Ruta de archivo no proporcionada' }));
+          return;
+        }
+        const resolved = path.isAbsolute(data.path.trim())
+          ? path.resolve(data.path.trim())
+          : path.resolve(getActiveWorkspace(), data.path.trim());
+        if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+          res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: `Archivo no encontrado: ${resolved}` }));
+          return;
+        }
+
+        const evt = { path: resolved, timestamp: Date.now() };
+        latestOpenFileEvent = evt;
+        try {
+          const reqPath = getOpenFileRequestPath();
+          fs.mkdirSync(path.dirname(reqPath), { recursive: true });
+          fs.writeFileSync(reqPath, JSON.stringify(evt, null, 2), 'utf8');
+        } catch (_) {}
+
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ success: true, ...evt }));
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+    });
+    return;
+  }
+
+  // API: Consultar última solicitud de apertura remota de archivo
+  if (pathname === '/api/open-file-event' && req.method === 'GET') {
+    const evt = readLatestOpenFileEvent();
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(evt));
     return;
   }
 
