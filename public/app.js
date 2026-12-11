@@ -614,12 +614,27 @@ document.addEventListener('DOMContentLoaded', () => {
     editorStatsLabel.textContent = `Líneas: ${lines} | Caracteres: ${chars}`;
   }
 
+  // Parámetros iniciales desde la URL del iframe (Antigravity pasa ?conversationId=... y opcionalmente ?file=...)
+  const urlParams = new URLSearchParams(window.location.search);
+  const activeConversationId = urlParams.get('conversationId') || '';
+  const initialFileParam = urlParams.get('file') || '';
+  let sessionCustomWorkspace = null;
+
   // ==========================================================
   // CARGA Y EXPLORACIÓN DE ARCHIVOS
   // ==========================================================
   async function loadFiles() {
     try {
-      const res = await fetch('/api/files');
+      const qs = new URLSearchParams();
+      if (sessionCustomWorkspace) {
+        qs.set('dir', sessionCustomWorkspace);
+      } else {
+        qs.set('default', '1');
+        if (activeConversationId) {
+          qs.set('conversationId', activeConversationId);
+        }
+      }
+      const res = await fetch(`/api/files?${qs.toString()}`);
       const data = await res.json();
       allFiles = data.files || [];
       workspaceTree = data.tree || [];
@@ -2233,7 +2248,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Cargar proyectos recientes desde /api/workspace-info
     try {
       recentWorkspacesList.innerHTML = '<div style="padding: 10px; font-size: 11px; color: var(--text-muted);">Cargando proyectos recientes...</div>';
-      const res = await fetch('/api/workspace-info');
+      const infoUrl = activeConversationId
+        ? `/api/workspace-info?conversationId=${encodeURIComponent(activeConversationId)}`
+        : '/api/workspace-info';
+      const res = await fetch(infoUrl);
       const data = await res.json();
       const recents = data.recent || [];
 
@@ -2289,7 +2307,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await fetch('/api/set-workspace', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: trimmed })
+        body: JSON.stringify({ path: trimmed, conversationId: activeConversationId || undefined })
       });
 
       const result = await res.json();
@@ -2297,6 +2315,7 @@ document.addEventListener('DOMContentLoaded', () => {
         throw new Error(result.error || 'No se pudo cambiar de workspace');
       }
 
+      sessionCustomWorkspace = result.workspace;
       closeWorkspaceModal();
       closeDocument();
       defaultFoldersInitialized = false;
@@ -3152,5 +3171,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Inicialización limpia
   initCodeMirror();
-  loadFiles();
+  loadFiles().then(() => {
+    if (initialFileParam) {
+      const cleanPath = initialFileParam.replace(/^file:\/\/\/?/i, '');
+      const normalized = cleanPath.replace(/\//g, '\\').toLowerCase();
+      const match = allFiles.find(f =>
+        (f.fullPath && f.fullPath.toLowerCase() === normalized) ||
+        (f.relPath && f.relPath.toLowerCase() === cleanPath.toLowerCase())
+      );
+      if (match) {
+        requestLoadFile(match);
+      } else {
+        const name = cleanPath.split(/[\\/]/).pop() || cleanPath;
+        const dotIdx = name.lastIndexOf('.');
+        const ext = dotIdx >= 0 ? name.slice(dotIdx).toLowerCase() : '';
+        requestLoadFile({
+          type: 'file',
+          name: name,
+          relPath: name,
+          fullPath: cleanPath,
+          ext: ext
+        });
+      }
+    }
+  });
 });

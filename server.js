@@ -43,8 +43,8 @@ function getActiveWorkspaceConfigPath() {
   return path.join(getPluginDataDir(), 'active_workspace.json');
 }
 
-// Variable en memoria para workspace configurado manualmente por el usuario
-let manualUserWorkspace = null;
+// Mapa en memoria para workspace configurado manualmente por el usuario durante la sesión
+const manualWorkspaceByConv = new Map();
 
 // Decodificador seguro de URIs de Workspace
 function decodeWorkspaceUri(uri) {
@@ -59,21 +59,155 @@ function decodeWorkspaceUri(uri) {
   return clean;
 }
 
-// Obtener proyectos recientes desde la base de datos de Antigravity
-function getRecentWorkspaces() {
+// Extraer la primera ruta válida configurada en un proyecto de Antigravity (~/.gemini/config/projects/<id>.json)
+function getProjectFirstResourcePath(projectId) {
+  if (!projectId) return null;
+  try {
+    const projectFile = path.join(os.homedir(), '.gemini', 'config', 'projects', `${projectId}.json`);
+    if (!fs.existsSync(projectFile)) return null;
+    const raw = JSON.parse(fs.readFileSync(projectFile, 'utf8'));
+    const resources = raw && raw.projectResources && Array.isArray(raw.projectResources.resources)
+      ? raw.projectResources.resources
+      : [];
+
+    for (const res of resources) {
+      const uri = res && (res.folderUri || (res.gitFolder && res.gitFolder.folderUri) || res.uri);
+      if (!uri) continue;
+      const decoded = decodeWorkspaceUri(uri);
+      if (decoded && fs.existsSync(decoded)) {
+        return path.resolve(decoded);
+      }
+    }
+  } catch (err) {
+    console.warn('[Workspace Studio] No se pudo leer archivo de proyecto:', err.message);
+  }
+  return null;
+}
+
+// Resolver la primera ruta del proyecto abierto actualmente según conversationId o actividad más reciente
+function getProjectDefaultWorkspace(conversationId = null) {
+  if (DatabaseSync) {
+    try {
+      const dbPath = path.join(os.homedir(), '.gemini', 'antigravity', 'conversation_summaries.db');
+      if (fs.existsSync(dbPath)) {
+        const db = new DatabaseSync(dbPath, { open: true, readOnly: true });
+        let row = null;
+
+        if (conversationId) {
+          row = db.prepare('SELECT project_id, workspace_uris FROM conversation_summaries WHERE conversation_id = ? LIMIT 1').get(conversationId);
+        }
+
+        if (!row && process.env.ANTIGRAVITY_PROJECT_ID) {
+          const fromEnvProject = getProjectFirstResourcePath(process.env.ANTIGRAVITY_PROJECT_ID);
+          if (fromEnvProject) {
+            db.close();
+            return fromEnvProject;
+          }
+          row = db.prepare('SELECT project_id, workspace_uris FROM conversation_summaries WHERE project_id = ? ORDER BY last_modified_time DESC LIMIT 1').get(process.env.ANTIGRAVITY_PROJECT_ID);
+        }
+
+        if (!row) {
+          row = db.prepare('SELECT project_id, workspace_uris FROM conversation_summaries ORDER BY last_modified_time DESC LIMIT 1').get();
+        }
+
+        db.close();
+
+        if (row) {
+          // Prioridad 1: Primera ruta configurada en el proyecto (ej. C:\Users\cared\antigravity)
+          if (row.project_id) {
+            const projectRoot = getProjectFirstResourcePath(row.project_id);
+            if (projectRoot) {
+              return projectRoot;
+            }
+          }
+
+          // Prioridad 2: Primer workspace_uri asociado a la conversación
+          if (row.workspace_uris) {
+            try {
+              const uris = JSON.parse(row.workspace_uris);
+              if (uris.length > 0) {
+                const decoded = decodeWorkspaceUri(uris[0]);
+                if (decoded && fs.existsSync(decoded)) {
+                  return path.resolve(decoded);
+                }
+              }
+            } catch (_) {}
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[Workspace Studio] Advertencia al consultar proyecto activo en SQLite:', err.message);
+    }
+  }
+
+  // Prioridad 3: Variables de entorno explícitas
+  const envWorkspace = process.env.ANTIGRAVITY_WORKSPACE_ROOT || process.env.WORKSPACE_ROOT;
+  if (envWorkspace && fs.existsSync(envWorkspace)) {
+    return path.resolve(envWorkspace);
+  }
+
+  // Prioridad 4: Directorio de trabajo actual del proceso (si no es interno de antigravity/gemini)
+  const current = path.resolve(process.cwd());
+  const lower = current.toLowerCase();
+  if (!lower.includes('.gemini') && !lower.includes('plugins') && !lower.includes('sidecars')) {
+    return current;
+  }
+
+  // Prioridad 5: Fallback a directorio de proyectos de Antigravity
+  const candidateBase = path.join(os.homedir(), 'antigravity');
+  if (fs.existsSync(candidateBase)) return candidateBase;
+
+  // Prioridad 6: Fallback general al home
+  return os.homedir();
+}
+
+// Obtener proyectos recientes desde proyectos de Antigravity y base de datos de conversaciones
+function getRecentWorkspaces(conversationId = null) {
   const recents = [];
   const seen = new Set();
 
-  // 1. Agregar el workspace manual actual si existe
-  if (manualUserWorkspace && fs.existsSync(manualUserWorkspace)) {
+  const addRecent = (dirPath, label) => {
+    if (!dirPath || !fs.existsSync(dirPath)) return;
+    const norm = path.resolve(dirPath);
+    const key = norm.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
     recents.push({
-      path: manualUserWorkspace,
-      name: path.basename(manualUserWorkspace) || manualUserWorkspace
+      path: norm,
+      name: label || path.basename(norm) || norm
     });
-    seen.add(manualUserWorkspace.toLowerCase());
+  };
+
+  // 1. Agregar el workspace manual actual si existe para la conversación
+  const manualKey = conversationId || '__default__';
+  if (manualWorkspaceByConv.has(manualKey)) {
+    addRecent(manualWorkspaceByConv.get(manualKey));
   }
 
-  // 2. Consultar conversation_summaries.db
+  // 2. Agregar rutas raíz de todos los proyectos configurados en ~/.gemini/config/projects/
+  try {
+    const projectsDir = path.join(os.homedir(), '.gemini', 'config', 'projects');
+    if (fs.existsSync(projectsDir)) {
+      const files = fs.readdirSync(projectsDir).filter(f => f.endsWith('.json'));
+      for (const f of files) {
+        try {
+          const raw = JSON.parse(fs.readFileSync(path.join(projectsDir, f), 'utf8'));
+          const resources = raw && raw.projectResources && Array.isArray(raw.projectResources.resources)
+            ? raw.projectResources.resources
+            : [];
+          for (const res of resources) {
+            const uri = res && (res.folderUri || (res.gitFolder && res.gitFolder.folderUri) || res.uri);
+            const decoded = decodeWorkspaceUri(uri);
+            if (decoded) {
+              addRecent(decoded, raw.name ? `${raw.name} (${path.basename(decoded) || decoded})` : null);
+            }
+          }
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+
+  // 3. Consultar conversation_summaries.db
   if (DatabaseSync) {
     try {
       const dbPath = path.join(os.homedir(), '.gemini', 'antigravity', 'conversation_summaries.db');
@@ -86,17 +220,7 @@ function getRecentWorkspaces() {
             const uris = JSON.parse(row.workspace_uris);
             for (const u of uris) {
               const decoded = decodeWorkspaceUri(u);
-              if (decoded && fs.existsSync(decoded)) {
-                const norm = path.resolve(decoded);
-                const normKey = norm.toLowerCase();
-                if (!seen.has(normKey)) {
-                  seen.add(normKey);
-                  recents.push({
-                    path: norm,
-                    name: path.basename(norm) || norm
-                  });
-                }
-              }
+              if (decoded) addRecent(decoded);
             }
           } catch (_) {}
         }
@@ -110,83 +234,18 @@ function getRecentWorkspaces() {
 }
 
 // Detección dinámica e inteligente del espacio de trabajo activo (Workspace)
-function getActiveWorkspace() {
-  // 1. Workspace configurado manualmente en la sesión en memoria
-  if (manualUserWorkspace && fs.existsSync(manualUserWorkspace)) {
-    return path.resolve(manualUserWorkspace);
-  }
-
-  // 2. Workspace persistido previamente en active_workspace.json
-  const configPath = getActiveWorkspaceConfigPath();
-  if (fs.existsSync(configPath)) {
-    try {
-      const raw = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      if (raw && raw.workspace && fs.existsSync(raw.workspace)) {
-        manualUserWorkspace = path.resolve(raw.workspace);
-        return manualUserWorkspace;
-      }
-    } catch (_) {}
-  }
-
-  // 3. Variables de entorno explícitas
-  const envWorkspace = process.env.ANTIGRAVITY_WORKSPACE_ROOT || process.env.WORKSPACE_ROOT;
-  if (envWorkspace && fs.existsSync(envWorkspace)) {
-    return path.resolve(envWorkspace);
-  }
-
-  // 4. Proyecto activo de Antigravity según ANTIGRAVITY_PROJECT_ID
-  const projectId = process.env.ANTIGRAVITY_PROJECT_ID;
-  if (DatabaseSync) {
-    try {
-      const dbPath = path.join(os.homedir(), '.gemini', 'antigravity', 'conversation_summaries.db');
-      if (fs.existsSync(dbPath)) {
-        const db = new DatabaseSync(dbPath, { open: true, readOnly: true });
-        
-        if (projectId) {
-          const row = db.prepare('SELECT workspace_uris FROM conversation_summaries WHERE project_id = ? ORDER BY last_modified_time DESC LIMIT 1').get(projectId);
-          if (row && row.workspace_uris) {
-            const uris = JSON.parse(row.workspace_uris);
-            if (uris.length > 0) {
-              const decoded = decodeWorkspaceUri(uris[0]);
-              if (decoded && fs.existsSync(decoded)) {
-                db.close();
-                return path.resolve(decoded);
-              }
-            }
-          }
-        }
-
-        // Si no hay project_id específico, tomar el último workspace utilizado en Antigravity
-        const latestRow = db.prepare('SELECT workspace_uris FROM conversation_summaries ORDER BY last_modified_time DESC LIMIT 1').get();
-        db.close();
-        if (latestRow && latestRow.workspace_uris) {
-          const uris = JSON.parse(latestRow.workspace_uris);
-          if (uris.length > 0) {
-            const decoded = decodeWorkspaceUri(uris[0]);
-            if (decoded && fs.existsSync(decoded)) {
-              return path.resolve(decoded);
-            }
-          }
-        }
-      }
-    } catch (err) {
-      console.warn('[Workspace Studio] Advertencia al consultar workspace en SQLite:', err.message);
+function getActiveWorkspace(conversationId = null) {
+  // 1. Si el usuario solicitó explícitamente un workspace manual en esta sesión/conversación
+  const manualKey = conversationId || '__default__';
+  if (manualWorkspaceByConv.has(manualKey)) {
+    const manualPath = manualWorkspaceByConv.get(manualKey);
+    if (manualPath && fs.existsSync(manualPath)) {
+      return path.resolve(manualPath);
     }
   }
 
-  // 5. Directorio de trabajo actual del proceso (si no es interno de antigravity/gemini)
-  const current = path.resolve(process.cwd());
-  const lower = current.toLowerCase();
-  if (!lower.includes('.gemini') && !lower.includes('plugins') && !lower.includes('sidecars')) {
-    return current;
-  }
-
-  // 6. Fallback a directorio de proyectos de Antigravity
-  const candidateBase = path.join(os.homedir(), 'antigravity');
-  if (fs.existsSync(candidateBase)) return candidateBase;
-
-  // 7. Fallback general al home
-  return os.homedir();
+  // 2. Siempre resolver por defecto la primera ruta del proyecto abierto actualmente
+  return getProjectDefaultWorkspace(conversationId);
 }
 
 // Escanear árbol jerárquico de carpetas y subcarpetas recursivo (estilo openFile)
@@ -315,7 +374,10 @@ const server = http.createServer((req, res) => {
 
   // API: Espacio de trabajo activo
   if (pathname === '/api/workspace' && req.method === 'GET') {
-    const ws = getActiveWorkspace();
+    const convId = query.conversationId || null;
+    const ws = query.default === '1'
+      ? getProjectDefaultWorkspace(convId)
+      : getActiveWorkspace(convId);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ workspace: ws, rootName: path.basename(ws) || 'Workspace' }));
     return;
@@ -323,8 +385,9 @@ const server = http.createServer((req, res) => {
 
   // API: Información completa de espacio de trabajo y proyectos recientes
   if (pathname === '/api/workspace-info' && req.method === 'GET') {
-    const ws = getActiveWorkspace();
-    const recent = getRecentWorkspaces();
+    const convId = query.conversationId || null;
+    const ws = getActiveWorkspace(convId);
+    const recent = getRecentWorkspaces(convId);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({
       current: ws,
@@ -361,20 +424,11 @@ const server = http.createServer((req, res) => {
           return;
         }
 
-        // Actualizar variable en memoria
-        manualUserWorkspace = candidate;
-
-        // Persistir preferencia en active_workspace.json
-        try {
-          const configDir = getPluginDataDir();
-          fs.mkdirSync(configDir, { recursive: true });
-          fs.writeFileSync(getActiveWorkspaceConfigPath(), JSON.stringify({
-            workspace: candidate,
-            updatedAt: new Date().toISOString()
-          }, null, 2), 'utf-8');
-        } catch (e) {
-          console.warn('[Workspace Studio] No se pudo guardar active_workspace.json:', e.message);
-        }
+        // Actualizar variable en memoria (solo para esta sesión/conversación, sin sobrescribir el valor por defecto del proyecto)
+        const convKey = (data.conversationId && typeof data.conversationId === 'string')
+          ? data.conversationId
+          : '__default__';
+        manualWorkspaceByConv.set(convKey, candidate);
 
         console.log(`[Workspace Studio] Espacio de trabajo cambiado a: ${candidate}`);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -393,7 +447,10 @@ const server = http.createServer((req, res) => {
 
   // API: Listar archivos y árbol jerárquico de carpetas
   if (pathname === '/api/files' && req.method === 'GET') {
-    const customDir = query.dir ? path.resolve(query.dir) : getActiveWorkspace();
+    const convId = query.conversationId || null;
+    const customDir = query.dir
+      ? path.resolve(query.dir)
+      : (query.default === '1' ? getProjectDefaultWorkspace(convId) : getActiveWorkspace(convId));
     const tree = scanWorkspaceTree(customDir);
     const rootName = path.basename(customDir) || 'Workspace';
     const flatFiles = flattenTree(tree);
