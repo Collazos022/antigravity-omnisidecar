@@ -3197,7 +3197,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Receptor de apertura remota (MCP open_omnisidecar -> /api/open-file-event)
-  let lastHandledOpenEventTs = Date.now() - 15000;
+  let lastHandledOpenEventTs = 0;
+  try {
+    lastHandledOpenEventTs = parseInt(sessionStorage.getItem('omni_last_open_ts') || '0', 10) || 0;
+  } catch (_) {}
   let isCheckingOpenEvent = false;
 
   async function checkRemoteOpenFileEvent() {
@@ -3207,9 +3210,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await fetch('/api/open-file-event', { cache: 'no-store' });
       if (res.ok) {
         const evt = await res.json();
-        if (evt && evt.path && typeof evt.timestamp === 'number' && evt.timestamp > lastHandledOpenEventTs) {
+        if (evt && evt.path && !evt.consumed && typeof evt.timestamp === 'number' && evt.timestamp > lastHandledOpenEventTs) {
           lastHandledOpenEventTs = evt.timestamp;
+          try { sessionStorage.setItem('omni_last_open_ts', String(evt.timestamp)); } catch (_) {}
           openFileByPath(evt.path, true);
+          fetch('/api/open-file-ack', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ timestamp: evt.timestamp })
+          }).catch(() => {});
         }
       }
     } catch (_) {} finally {

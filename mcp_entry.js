@@ -16,7 +16,7 @@ function enqueueOpenFileInSidecar(rawPath) {
   }
   const reqPath = getOpenFileRequestPath();
   fs.mkdirSync(path.dirname(reqPath), { recursive: true });
-  const payload = { path: resolved, timestamp: Date.now() };
+  const payload = { path: resolved, timestamp: Date.now(), consumed: false };
   fs.writeFileSync(reqPath, JSON.stringify(payload, null, 2), 'utf8');
   return { ok: true, path: resolved, name: path.basename(resolved) };
 }

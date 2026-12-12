@@ -357,7 +357,7 @@ const MIME_TYPES = {
 let lastSaveTimestamp = Date.now();
 
 // Canal de apertura remota de archivos (MCP -> Sidecar UI)
-let latestOpenFileEvent = { path: null, timestamp: 0 };
+let latestOpenFileEvent = { path: null, timestamp: 0, consumed: true };
 
 function getOpenFileRequestPath() {
   return path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data', 'omnisidecar', 'open_file_request.json');
@@ -370,12 +370,24 @@ function readLatestOpenFileEvent() {
     if (fs.existsSync(reqPath)) {
       const raw = JSON.parse(fs.readFileSync(reqPath, 'utf8'));
       if (raw && raw.path && typeof raw.timestamp === 'number' && raw.timestamp > (result.timestamp || 0)) {
-        result = { path: raw.path, timestamp: raw.timestamp };
+        result = { path: raw.path, timestamp: raw.timestamp, consumed: Boolean(raw.consumed) };
         latestOpenFileEvent = result;
       }
     }
   } catch (_) {}
   return result;
+}
+
+function acknowledgeOpenFileEvent(ts) {
+  const current = readLatestOpenFileEvent();
+  if (!current || !current.timestamp) return;
+  if (typeof ts === 'number' && ts < current.timestamp) return;
+  latestOpenFileEvent = { ...current, consumed: true };
+  try {
+    const reqPath = getOpenFileRequestPath();
+    fs.mkdirSync(path.dirname(reqPath), { recursive: true });
+    fs.writeFileSync(reqPath, JSON.stringify(latestOpenFileEvent, null, 2), 'utf8');
+  } catch (_) {}
 }
 
 const server = http.createServer((req, res) => {
@@ -672,7 +684,7 @@ const server = http.createServer((req, res) => {
           return;
         }
 
-        const evt = { path: resolved, timestamp: Date.now() };
+        const evt = { path: resolved, timestamp: Date.now(), consumed: false };
         latestOpenFileEvent = evt;
         try {
           const reqPath = getOpenFileRequestPath();
@@ -693,8 +705,29 @@ const server = http.createServer((req, res) => {
   // API: Consultar última solicitud de apertura remota de archivo
   if (pathname === '/api/open-file-event' && req.method === 'GET') {
     const evt = readLatestOpenFileEvent();
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-cache, no-store, must-revalidate'
+    });
     res.end(JSON.stringify(evt));
+    return;
+  }
+
+  // API: Confirmar recepción/consumo de evento de apertura remota
+  if (pathname === '/api/open-file-ack' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        acknowledgeOpenFileEvent(data && typeof data.timestamp === 'number' ? data.timestamp : undefined);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ success: true }));
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+    });
     return;
   }
 
