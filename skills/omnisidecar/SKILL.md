@@ -1,24 +1,26 @@
 ---
 name: omnisidecar
-description: Proporciona acceso a la suite universal Antigravity OmniSidecar (modelado 3D WebGL, edición de PDF, visor de imágenes con pan & zoom, CodeMirror 6 y Live Preview HTML) en el Auxiliary Pane de Antigravity 2.0.
+description: Proporciona acceso a OmniSidecar (visor 3D WebGL, editor de PDF, visor de imágenes con paneo y zoom, CodeMirror 6 y vista previa HTML) en el panel auxiliar de Antigravity 2.0.
 ---
 
-# Antigravity OmniSidecar
+# OmniSidecar
 
-Antigravity OmniSidecar es la suite universal integrada para el panel auxiliar (Auxiliary Pane) de Antigravity 2.0.
+**OmniSidecar** es un panel auxiliar local para Antigravity 2.0 que agrupa inspección de archivos 3D, documentos PDF, imágenes y código en una sola vista.
 
-Permite:
-- **Inspeccionar modelos 3D WebGL** (.stl, .obj, .gltf, .glb) con órbita 360°, cotas métricas ($X \times Y \times Z$ mm), contador de triángulos y modo wireframe.
-- **Editar código manualmente** (HTML, CSS, JS, MD) con CodeMirror 6 y guardar directamente en disco (<kbd>Ctrl</kbd> + <kbd>S</kbd>).
-- **Vista previa en vivo (Live Preview)** con recarga automática para desarrollo web.
-- **Visualizar y editar documentos PDF** (anotaciones, texto "T", corrector blanco *whiteout*, formas y firmas PNG).
-- **Visor de imágenes con Pan & Zoom** y atajo universal <kbd>Ctrl</kbd> + <kbd>0</kbd> para ajustar cualquier vista.
-- **Sincronización automática de tema:** se adapta inmediatamente al modo claro y oscuro de Antigravity 2.0 con estética minimalista *G-Helper*.
+## Capacidades principales
 
-## Enlace de Apertura Directa en el Chat
+- **Modelos 3D WebGL** (`.stl`, `.obj`, `.gltf`, `.glb`) con órbita 360°, dimensiones de caja envolvente en milímetros ($X \times Y \times Z$), conteo de triángulos, modo alámbrico y reproducción de animaciones.
+- **Editor de código CodeMirror 6** para HTML, CSS, JavaScript, Markdown, Python y JSON con guardado directo en disco (`Ctrl + S`).
+- **Vista previa HTML en vivo** con recarga automática al guardar.
+- **Visor y editor de PDF** con cajas de texto, corrector blanco, formas, resaltador, firmas PNG y compilación directa en disco.
+- **Visor de imágenes** con paneo por arrastre, zoom hacia el cursor y atajo universal `Ctrl + 0` para ajustar cualquier vista.
+- **Apertura en la ruta del proyecto actual** al iniciar el panel.
 
-Para abrir Antigravity OmniSidecar en el Auxiliary Pane, incluye el siguiente enlace:
+## Apertura desde el chat
+
+1. Si necesitas cargar un archivo específico en el panel, llama a la herramienta MCP `open_omnisidecar` pasando `filePath` con la ruta absoluta del archivo.
+2. Incluye el siguiente enlace para abrir o enfocar el panel auxiliar cuando esté cerrado:
 
 ```markdown
-[Antigravity OmniSidecar](sidecar://omnisidecar/omnisidecar)
+[OmniSidecar](sidecar://antigravity-omnisidecar/omnisidecar/index.html)
 ```

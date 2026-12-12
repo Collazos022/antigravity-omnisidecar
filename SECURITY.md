@@ -1,18 +1,16 @@
-# 🛡️ Política de Seguridad de Antigravity OmniSidecar
+# Política de seguridad
 
-## Versiones Soportadas
+## Versiones soportadas
 
-Actualmente se reciben actualizaciones de seguridad para las siguientes versiones:
-
-| Versión | Soportada |
+| Versión | Estado |
 | :--- | :--- |
-| `v1.5.x` | ✅ Sí |
-| `< v1.5.0` | ❌ No (se recomienda actualizar a la última versión) |
+| `v1.5.x` | Soportada con parches de seguridad |
+| `< v1.5.0` | Sin soporte (actualiza a la versión vigente) |
 
-## Reporte de Vulnerabilidades
+## Reporte de vulnerabilidades
 
-Si descubres una posible vulnerabilidad de seguridad en Antigravity OmniSidecar:
+Si detectas un fallo de seguridad en **OmniSidecar**:
 
-1. Por favor **no abras un issue público** en GitHub.
-2. Envía un reporte privado detallando los pasos de reproducción al autor (`cared`) a través de los canales privados de GitHub o mediante un Security Advisory confidencial.
-3. El reporte será evaluado y atendido con máxima prioridad mediante un parche SemVer correspondiente.
+1. No publiques los detalles en un issue abierto de GitHub.
+2. Envía un reporte privado al mantenedor (`cared`) mediante un Security Advisory privado en GitHub, incluyendo pasos reproducibles y versión afectada.
+3. Una vez confirmado el problema, se publicará un parche bajo el esquema SemVer correspondiente.
