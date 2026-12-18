@@ -3,7 +3,11 @@
 </p>
 
 <p align="center">
-  <a href="https://semver.org/lang/es/"><img src="https://img.shields.io/badge/version-v1.5.0-blue?style=flat-square" alt="SemVer v1.5.0" height="20"></a> <a href="https://antigravity.google"><img src="https://img.shields.io/badge/platform-Antigravity%202.0-orange?style=flat-square" alt="Antigravity 2.0" height="20"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License: MIT" height="20"></a> <a href="https://nodejs.org"><img src="https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen?style=flat-square" alt="Node.js 18+" height="20"></a> <a href="https://github.com/cared"><img src="https://img.shields.io/badge/author-cared-blueviolet?style=flat-square" alt="Author: cared" height="20"></a>
+  <img src="https://img.shields.io/badge/version-v1.5.0-blue?style=flat-square" alt="SemVer v1.5.0" height="20">&nbsp;
+  <img src="https://img.shields.io/badge/platform-Antigravity%202.0-orange?style=flat-square" alt="Antigravity 2.0" height="20">&nbsp;
+  <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License: MIT" height="20">&nbsp;
+  <img src="https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen?style=flat-square" alt="Node.js 18+" height="20">&nbsp;
+  <img src="https://img.shields.io/badge/author-cared-blueviolet?style=flat-square" alt="Author: cared" height="20">
 </p>
 
 **OmniSidecar** (`antigravity-omnisidecar`) es un panel auxiliar local para **Antigravity 2.0** que agrupa inspección de modelos 3D, visualización y edición de documentos PDF, visor de imágenes, editor de código CodeMirror 6 y vista previa HTML con recarga automática. Todos los motores corren de forma local sin depender de servicios externos ni CDNs.
