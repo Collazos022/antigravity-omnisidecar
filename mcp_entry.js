@@ -54,7 +54,7 @@ rl.on('line', (line) => {
         capabilities: { tools: {} },
         serverInfo: {
           name: 'omnisidecar_mcp',
-          version: '1.5.0'
+          version: '1.6.0'
         }
       });
       return;

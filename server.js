@@ -1,7 +1,95 @@
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+
+const APP_VERSION = '1.6.0';
+const GITHUB_REPO = 'Collazos022/antigravity-omnisidecar';
+let updateCheckCache = { checkedAt: 0, data: null };
+const UPDATE_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+
+function compareSemver(a, b) {
+  const pa = String(a || '0.0.0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  const pb = String(b || '0.0.0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) > (pb[i] || 0)) return 1;
+    if ((pa[i] || 0) < (pb[i] || 0)) return -1;
+  }
+  return 0;
+}
+
+function fetchLatestGithubRelease() {
+  return new Promise((resolve) => {
+    const now = Date.now();
+    if (updateCheckCache.data && (now - updateCheckCache.checkedAt) < UPDATE_CACHE_TTL_MS) {
+      resolve(updateCheckCache.data);
+      return;
+    }
+
+    const req = https.get({
+      hostname: 'api.github.com',
+      path: `/repos/${GITHUB_REPO}/releases/latest`,
+      headers: {
+        'User-Agent': `antigravity-omnisidecar/${APP_VERSION}`,
+        'Accept': 'application/vnd.github+json'
+      },
+      timeout: 4000
+    }, (res) => {
+      let body = '';
+      res.on('data', chunk => { body += chunk; });
+      res.on('end', () => {
+        if (res.statusCode === 200) {
+          try {
+            const json = JSON.parse(body);
+            const latestTag = (json.tag_name || '').replace(/^v/i, '');
+            const result = {
+              current: APP_VERSION,
+              latest: latestTag || APP_VERSION,
+              hasUpdate: latestTag ? compareSemver(latestTag, APP_VERSION) > 0 : false,
+              releaseUrl: json.html_url || `https://github.com/${GITHUB_REPO}/releases`,
+              publishedAt: json.published_at || null,
+              offline: false
+            };
+            updateCheckCache = { checkedAt: Date.now(), data: result };
+            resolve(result);
+            return;
+          } catch (_) {}
+        }
+        resolve({
+          current: APP_VERSION,
+          latest: APP_VERSION,
+          hasUpdate: false,
+          releaseUrl: `https://github.com/${GITHUB_REPO}/releases`,
+          publishedAt: null,
+          offline: true
+        });
+      });
+    });
+
+    req.on('error', () => {
+      resolve({
+        current: APP_VERSION,
+        latest: APP_VERSION,
+        hasUpdate: false,
+        releaseUrl: `https://github.com/${GITHUB_REPO}/releases`,
+        publishedAt: null,
+        offline: true
+      });
+    });
+    req.on('timeout', () => {
+      req.destroy();
+      resolve({
+        current: APP_VERSION,
+        latest: APP_VERSION,
+        hasUpdate: false,
+        releaseUrl: `https://github.com/${GITHUB_REPO}/releases`,
+        publishedAt: null,
+        offline: true
+      });
+    });
+  });
+}
 let DatabaseSync = null;
 try {
   DatabaseSync = require('node:sqlite').DatabaseSync;
@@ -660,6 +748,18 @@ const server = http.createServer((req, res) => {
   if (pathname === '/api/live-status' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ lastSaveTimestamp: lastSaveTimestamp }));
+    return;
+  }
+
+  // API: Comprobar si existe una versión más reciente en GitHub Releases (cache 12h, tolerante a offline)
+  if (pathname === '/api/check-update' && req.method === 'GET') {
+    fetchLatestGithubRelease().then((info) => {
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-cache'
+      });
+      res.end(JSON.stringify(info));
+    });
     return;
   }
 

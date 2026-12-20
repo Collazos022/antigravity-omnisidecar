@@ -1,20 +1,21 @@
 {
   "name": "antigravity-omnisidecar",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Antigravity OmniSidecar: Suite universal para el panel auxiliar de Antigravity 2.0 (visor 3D STL/OBJ/GLTF, visor de imágenes con pan & zoom, visor y edición interactiva de PDF, editor CodeMirror 6 y live preview HTML)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "sync": "node scripts/sync.js",
     "test": "node test/verify_endpoints.js"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cared/antigravity-omnisidecar.git"
+    "url": "git+https://github.com/Collazos022/antigravity-omnisidecar.git"
   },
   "bugs": {
-    "url": "https://github.com/cared/antigravity-omnisidecar/issues"
+    "url": "https://github.com/Collazos022/antigravity-omnisidecar/issues"
   },
-  "homepage": "https://github.com/cared/antigravity-omnisidecar#readme",
+  "homepage": "https://github.com/Collazos022/antigravity-omnisidecar#readme",
   "keywords": [
     "antigravity",
     "sidecar",
@@ -31,6 +32,6 @@
     "markdown-table-editor",
     "live-preview"
   ],
-  "author": "cared",
+  "author": "Collazos022",
   "license": "MIT"
 }

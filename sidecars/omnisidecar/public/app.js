@@ -1,5 +1,5 @@
 // ==========================================================
-// ANTIGRAVITY OMNISIDECAR - CONTROLADOR FRONTEND v1.5.0
+// ANTIGRAVITY OMNISIDECAR - CONTROLADOR FRONTEND v1.6.0
 // ==========================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -43,6 +43,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const explorerTitle = document.getElementById('explorerTitle');
   const btnChangeWorkspace = document.getElementById('btnChangeWorkspace');
   const explorerFileList = document.getElementById('explorerFileList');
+  const explorerFilterInput = document.getElementById('explorerFilterInput');
+  const btnClearExplorerFilter = document.getElementById('btnClearExplorerFilter');
+  let explorerFilterQuery = '';
 
   // Modal de Selección y Cambio de Workspace
   const workspaceModal = document.getElementById('workspaceModal');
@@ -144,6 +147,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnModelToggleGrid = document.getElementById('btnModelToggleGrid');
   const btnModelToggleWireframe = document.getElementById('btnModelToggleWireframe');
   const btnModelToggleBBox = document.getElementById('btnModelToggleBBox');
+  const btnModelSection = document.getElementById('btnModelSection');
+  const btnModelMeasure = document.getElementById('btnModelMeasure');
+  const btnModelScreenshot = document.getElementById('btnModelScreenshot');
+  const modelMeasureBadge = document.getElementById('modelMeasureBadge');
+  const modelSectionBar = document.getElementById('modelSectionBar');
+  const modelSectionAxis = document.getElementById('modelSectionAxis');
+  const modelSectionSlider = document.getElementById('modelSectionSlider');
+  const modelSectionValue = document.getElementById('modelSectionValue');
+  const btnModelSectionFlip = document.getElementById('btnModelSectionFlip');
   const modelColorWrapper = document.getElementById('modelColorWrapper');
   const modelColorPicker = document.getElementById('modelColorPicker');
   const btnModelPlayAnim = document.getElementById('btnModelPlayAnim');
@@ -472,6 +484,27 @@ document.addEventListener('DOMContentLoaded', () => {
     container.appendChild(nodeEl);
   }
 
+  function filterWorkspaceTree(nodes, query) {
+    if (!query) return nodes;
+    const q = query.toLowerCase();
+    const out = [];
+    for (const node of nodes) {
+      if (node.type === 'folder') {
+        const filteredChildren = filterWorkspaceTree(node.children || [], q);
+        if (filteredChildren.length > 0 || (node.name && node.name.toLowerCase().includes(q))) {
+          out.push({ ...node, children: filteredChildren, _forceExpanded: true });
+        }
+      } else {
+        const nameMatch = node.name && node.name.toLowerCase().includes(q);
+        const pathMatch = node.relPath && node.relPath.toLowerCase().includes(q);
+        if (nameMatch || pathMatch) {
+          out.push(node);
+        }
+      }
+    }
+    return out;
+  }
+
   function renderFileExplorer() {
     explorerFileList.innerHTML = '';
 
@@ -480,9 +513,60 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    const q = explorerFilterQuery.trim();
+    const nodesToRender = q ? filterWorkspaceTree(workspaceTree, q) : workspaceTree;
+
+    if (nodesToRender.length === 0) {
+      explorerFileList.innerHTML = '<div style="padding: 10px 14px; font-size: 11px; color: var(--text-muted);">Sin coincidencias para el filtro</div>';
+      return;
+    }
+
+    if (q) {
+      const expandAll = (list) => {
+        for (const n of list) {
+          if (n.type === 'folder') {
+            expandedFolders.add(n.relPath);
+            if (n.children) expandAll(n.children);
+          }
+        }
+      };
+      expandAll(nodesToRender);
+    }
+
     // Renderizar directamente los documentos y subcarpetas de primer nivel del repo
-    workspaceTree.forEach(node => {
+    nodesToRender.forEach(node => {
       renderTreeNode(node, explorerFileList, 0);
+    });
+  }
+
+  if (explorerFilterInput) {
+    explorerFilterInput.addEventListener('input', () => {
+      explorerFilterQuery = explorerFilterInput.value || '';
+      if (btnClearExplorerFilter) {
+        btnClearExplorerFilter.style.display = explorerFilterQuery ? 'inline-flex' : 'none';
+      }
+      renderFileExplorer();
+    });
+    explorerFilterInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        explorerFilterInput.value = '';
+        explorerFilterQuery = '';
+        if (btnClearExplorerFilter) btnClearExplorerFilter.style.display = 'none';
+        renderFileExplorer();
+        explorerFilterInput.blur();
+      }
+    });
+  }
+
+  if (btnClearExplorerFilter) {
+    btnClearExplorerFilter.addEventListener('click', () => {
+      if (explorerFilterInput) {
+        explorerFilterInput.value = '';
+        explorerFilterInput.focus();
+      }
+      explorerFilterQuery = '';
+      btnClearExplorerFilter.style.display = 'none';
+      renderFileExplorer();
     });
   }
 
@@ -2403,22 +2487,22 @@ document.addEventListener('DOMContentLoaded', () => {
         OmniSidecar
       </span>
       <span style="font-size: 9.5px; font-weight: 600; background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); padding: 0.5px 5px; border-radius: 9999px; letter-spacing: 0.2px;">
-        v1.5.0
+        v1.6.0
       </span>
     </div>
 
-    <!-- 2. Fecha de Actualización y verificación de nueva versión -->
-    <div style="display: flex; align-items: center; gap: 6px; color: #34d399; font-size: 10.5px; font-weight: 500; margin-bottom: 6px;">
+    <!-- 2. Fecha de Actualización y verificación real de nueva versión -->
+    <div id="omni-update-row" style="display: flex; align-items: center; gap: 6px; color: #34d399; font-size: 10.5px; font-weight: 500; margin-bottom: 6px;">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
         <circle cx="12" cy="12" r="10"/>
         <path d="m9 12 2 2 4-4"/>
       </svg>
-      <span>Actualizado: 26 oct 2026 • Al día ✓</span>
+      <span id="omni-update-status">v1.6.0 • Al día ✓</span>
     </div>
 
     <!-- 3. Breve descripción -->
     <div style="color: #94a3b8; font-size: 11px; line-height: 1.35; margin-bottom: 8px;">
-      Suite universal para el panel auxiliar: modelado CAD/3D, visor y edición de PDF, visor de imágenes y editor de código CodeMirror 6.
+      Panel auxiliar local para Antigravity 2.0 con visor 3D, editor de PDF, visor de imágenes y CodeMirror 6.
     </div>
 
     <!-- 4. Repo de GitHub -->
@@ -2427,7 +2511,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
       </svg>
       <span id="omni-gh-link" style="color: #38bdf8; font-size: 10.5px; font-weight: 500; cursor: pointer; text-decoration: underline;">
-        cared/antigravity-omnisidecar ↗
+        Collazos022/antigravity-omnisidecar ↗
       </span>
     </div>
 
@@ -2436,11 +2520,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     <!-- 6. Detalles de la funcionalidad relevantes -->
     <div style="display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: #94a3b8; line-height: 1.35;">
-      <div>• Modelos 3D WebGL con inspección y cotas (STL, OBJ, GLTF)</div>
-      <div>• Suite interactiva de edición, visualización y firma PDF</div>
-      <div>• Visor de imágenes de alta resolución con Pan & Zoom</div>
-      <div>• Editor CodeMirror 6 con Live Preview HTML sincronizado</div>
-      <div>• Explorador de archivos con atajos rápidos de desarrollo</div>
+      <div>• Visor 3D WebGL con cotas, sección, medición mm y PNG</div>
+      <div>• Edición, anotación y firma de documentos PDF</div>
+      <div>• Visor de imágenes con paneo y zoom hacia el cursor</div>
+      <div>• CodeMirror 6 con Live Preview HTML sincronizado</div>
+      <div>• Filtro rápido de archivos (Ctrl+P) y apertura vía MCP</div>
     </div>
   `;
 
@@ -2448,9 +2532,33 @@ document.addEventListener('DOMContentLoaded', () => {
   if (ghLink) {
     ghLink.onclick = (e) => {
       e.stopPropagation();
-      window.open("https://github.com/cared/antigravity-omnisidecar", "_blank");
+      window.open("https://github.com/Collazos022/antigravity-omnisidecar", "_blank");
     };
   }
+
+  // Verificar versión real en GitHub Releases (cacheado 12h en backend, tolerante a offline)
+  fetch('/api/check-update')
+    .then(r => r.ok ? r.json() : null)
+    .then(info => {
+      if (!info) return;
+      const statusEl = document.getElementById('omni-update-status');
+      const rowEl = document.getElementById('omni-update-row');
+      if (!statusEl || !rowEl) return;
+      if (info.hasUpdate) {
+        rowEl.style.color = '#fbbf24';
+        rowEl.style.cursor = 'pointer';
+        statusEl.textContent = `Nueva versión v${info.latest} disponible ↗`;
+        rowEl.onclick = (e) => {
+          e.stopPropagation();
+          window.open(info.releaseUrl || 'https://github.com/Collazos022/antigravity-omnisidecar/releases', '_blank');
+        };
+      } else if (!info.offline) {
+        statusEl.textContent = `Actualizado • v${info.current} al día ✓`;
+      } else {
+        statusEl.textContent = `v${info.current} • Modo local offline`;
+      }
+    })
+    .catch(() => {});
 
   let panelTooltipHideTimer = null;
 
@@ -2544,6 +2652,17 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
       e.preventDefault();
       openSearch();
+    } else if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+      // Atajo Ctrl + P para enfocar el filtro rápido de archivos del explorador
+      e.preventDefault();
+      if (workspaceExplorerSidebar && workspaceExplorerSidebar.classList.contains('collapsed')) {
+        workspaceExplorerSidebar.classList.remove('collapsed');
+        if (sidebarResizer) sidebarResizer.classList.remove('hidden');
+      }
+      if (explorerFilterInput) {
+        explorerFilterInput.focus();
+        explorerFilterInput.select();
+      }
     } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 't' || e.key === 'T')) {
       // Atajo Ctrl+Shift+T para formatear tabla Markdown
       if (currentFile && (currentFile.ext === '.md' || currentFile.ext === '.markdown') && cmView && window.MarkdownTableEditor) {
@@ -2634,8 +2753,10 @@ document.addEventListener('DOMContentLoaded', () => {
       threeRenderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: true,
+        preserveDrawingBuffer: true,
         powerPreference: 'high-performance'
       });
+      threeRenderer.localClippingEnabled = true;
       threeRenderer.setSize(width, height);
       threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       if (THREE.sRGBEncoding) {
@@ -3055,11 +3176,217 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     isPlayingAnimation = false;
     isWireframeActive = false;
+    reset3DSectionAndMeasure();
     if (btnModelToggleWireframe) btnModelToggleWireframe.classList.remove('active');
     if (btnModelPlayAnim) {
       btnModelPlayAnim.innerHTML = '<i class="codicon codicon-play"></i>';
       btnModelPlayAnim.classList.remove('active');
     }
+  }
+
+  // ==========================================================
+  // VISOR 3D FASE 2: PLANO DE CORTE, MEDICION MM Y CAPTURA PNG
+  // ==========================================================
+  let isSectionActive = false;
+  let sectionAxis = 'y';
+  let sectionFlipped = false;
+  let threeSectionPlane = null;
+  let isMeasureActive = false;
+  let measurePoints = [];
+  let measureGroup = null;
+
+  function apply3DSectionPlane() {
+    if (!currentModelGroup || !window.THREE) return;
+    if (!isSectionActive) {
+      currentModelGroup.traverse((child) => {
+        if (child.isMesh && child.material) {
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach(m => { m.clippingPlanes = []; m.needsUpdate = true; });
+        }
+      });
+      return;
+    }
+
+    const box = new THREE.Box3().setFromObject(currentModelGroup);
+    const pct = modelSectionSlider ? (parseInt(modelSectionSlider.value, 10) / 100) : 0.5;
+    if (modelSectionValue) modelSectionValue.textContent = `${Math.round(pct * 100)}%`;
+
+    const sign = sectionFlipped ? 1 : -1;
+    let normal = new THREE.Vector3(0, sign, 0);
+    let coord = box.min.y + (box.max.y - box.min.y) * pct;
+    if (sectionAxis === 'x') {
+      normal = new THREE.Vector3(sign, 0, 0);
+      coord = box.min.x + (box.max.x - box.min.x) * pct;
+    } else if (sectionAxis === 'z') {
+      normal = new THREE.Vector3(0, 0, sign);
+      coord = box.min.z + (box.max.z - box.min.z) * pct;
+    }
+
+    const constant = sectionFlipped ? -coord : coord;
+    threeSectionPlane = new THREE.Plane(normal, constant);
+
+    currentModelGroup.traverse((child) => {
+      if (child.isMesh && child.material) {
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach(m => {
+          m.clippingPlanes = [threeSectionPlane];
+          m.clipShadows = true;
+          m.needsUpdate = true;
+        });
+      }
+    });
+  }
+
+  function clear3DMeasureOverlay() {
+    measurePoints = [];
+    if (measureGroup && threeScene) {
+      threeScene.remove(measureGroup);
+      measureGroup.traverse((child) => {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+      });
+      measureGroup = null;
+    }
+    if (modelMeasureBadge) {
+      modelMeasureBadge.textContent = isMeasureActive ? 'Clic en 2 puntos...' : 'Distancia: -- mm';
+      modelMeasureBadge.style.display = isMeasureActive ? 'inline-block' : 'none';
+    }
+  }
+
+  function reset3DSectionAndMeasure() {
+    isSectionActive = false;
+    isMeasureActive = false;
+    if (btnModelSection) btnModelSection.classList.remove('active');
+    if (btnModelMeasure) btnModelMeasure.classList.remove('active');
+    if (modelSectionBar) modelSectionBar.style.display = 'none';
+    clear3DMeasureOverlay();
+  }
+
+  function handle3DMeasureClick(event) {
+    if (!isMeasureActive || !currentModelGroup || !threeRenderer || !threeCamera || !window.THREE) return;
+    const rect = threeRenderer.domElement.getBoundingClientRect();
+    const mouse = new THREE.Vector2(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, threeCamera);
+    const hits = raycaster.intersectObject(currentModelGroup, true);
+    if (!hits || hits.length === 0) return;
+
+    const pt = hits[0].point.clone();
+    if (measurePoints.length >= 2) {
+      clear3DMeasureOverlay();
+    }
+
+    if (!measureGroup) {
+      measureGroup = new THREE.Group();
+      threeScene.add(measureGroup);
+    }
+
+    const box = new THREE.Box3().setFromObject(currentModelGroup);
+    const diag = box.getSize(new THREE.Vector3()).length() || 50;
+    const markerRadius = Math.max(0.4, diag * 0.012);
+
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(markerRadius, 14, 14),
+      new THREE.MeshBasicMaterial({ color: 0x00f2fe, depthTest: false })
+    );
+    sphere.renderOrder = 999;
+    sphere.position.copy(pt);
+    measureGroup.add(sphere);
+    measurePoints.push(pt);
+
+    if (measurePoints.length === 1) {
+      if (modelMeasureBadge) modelMeasureBadge.textContent = 'Punto 1 fijado • Clic en punto 2';
+    } else if (measurePoints.length === 2) {
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(measurePoints);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x00f2fe, depthTest: false });
+      const line = new THREE.Line(lineGeo, lineMat);
+      line.renderOrder = 999;
+      measureGroup.add(line);
+
+      const dist = measurePoints[0].distanceTo(measurePoints[1]);
+      if (modelMeasureBadge) {
+        modelMeasureBadge.textContent = `Distancia: ${dist.toFixed(2)} mm`;
+      }
+      showToast(`Medición: ${dist.toFixed(2)} mm`);
+    }
+  }
+
+  if (modelCanvasContainer) {
+    let pointerDownPos = null;
+    modelCanvasContainer.addEventListener('pointerdown', (e) => {
+      if (isMeasureActive) pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+    modelCanvasContainer.addEventListener('pointerup', (e) => {
+      if (!isMeasureActive || !pointerDownPos) return;
+      const dx = Math.abs(e.clientX - pointerDownPos.x);
+      const dy = Math.abs(e.clientY - pointerDownPos.y);
+      pointerDownPos = null;
+      if (dx < 5 && dy < 5) {
+        handle3DMeasureClick(e);
+      }
+    });
+  }
+
+  if (btnModelSection) {
+    btnModelSection.addEventListener('click', () => {
+      if (!currentModelGroup) return;
+      isSectionActive = !isSectionActive;
+      btnModelSection.classList.toggle('active', isSectionActive);
+      if (modelSectionBar) modelSectionBar.style.display = isSectionActive ? 'flex' : 'none';
+      apply3DSectionPlane();
+    });
+  }
+
+  if (modelSectionAxis) {
+    modelSectionAxis.addEventListener('change', () => {
+      sectionAxis = modelSectionAxis.value || 'y';
+      apply3DSectionPlane();
+    });
+  }
+
+  if (modelSectionSlider) {
+    modelSectionSlider.addEventListener('input', () => {
+      apply3DSectionPlane();
+    });
+  }
+
+  if (btnModelSectionFlip) {
+    btnModelSectionFlip.addEventListener('click', () => {
+      sectionFlipped = !sectionFlipped;
+      apply3DSectionPlane();
+    });
+  }
+
+  if (btnModelMeasure) {
+    btnModelMeasure.addEventListener('click', () => {
+      if (!currentModelGroup) return;
+      isMeasureActive = !isMeasureActive;
+      btnModelMeasure.classList.toggle('active', isMeasureActive);
+      clear3DMeasureOverlay();
+      if (isMeasureActive) {
+        showToast('Modo medición activo: haz clic en 2 puntos del modelo');
+      }
+    });
+  }
+
+  if (btnModelScreenshot) {
+    btnModelScreenshot.addEventListener('click', () => {
+      if (!threeRenderer || !threeScene || !threeCamera || !currentModelGroup) return;
+      threeRenderer.render(threeScene, threeCamera);
+      const dataUrl = threeRenderer.domElement.toDataURL('image/png');
+      const baseName = currentFile ? currentFile.name.replace(/\.[^.]+$/, '') : 'modelo_3d';
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `${baseName}_captura.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast(`Captura PNG guardada: ${baseName}_captura.png`);
+    });
   }
 
   // Limpieza total del visor 3D

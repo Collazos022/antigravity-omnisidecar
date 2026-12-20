@@ -268,6 +268,7 @@
                 <span class="preview-url-badge" id="modelDimBadge">0 × 0 × 0 mm</span>
                 <span class="model-stat-badge" id="modelTrianglesBadge">0 triángulos</span>
                 <span class="model-format-badge" id="modelFormatBadge">3D</span>
+                <span class="model-measure-badge" id="modelMeasureBadge" style="display: none;">Distancia: -- mm</span>
               </div>
               <div class="model-toolbar-actions">
                 <!-- 1. Rotación automática lenta (Auto-rotate) -->
@@ -290,11 +291,23 @@
                 <button id="btnModelToggleBBox" class="action-btn" data-tooltip="Alternar caja de cotas / dimensiones">
                   <i class="codicon codicon-debug-step-over"></i>
                 </button>
-                <!-- 6. Selector de Color del material -->
+                <!-- 6. Plano de Corte / Sección -->
+                <button id="btnModelSection" class="action-btn" data-tooltip="Plano de corte / sección 3D">
+                  <i class="codicon codicon-split-horizontal"></i>
+                </button>
+                <!-- 7. Medición punto a punto en mm -->
+                <button id="btnModelMeasure" class="action-btn" data-tooltip="Medir distancia punto a punto (mm)">
+                  <i class="codicon codicon-symbol-ruler"></i>
+                </button>
+                <!-- 8. Captura PNG de la vista 3D -->
+                <button id="btnModelScreenshot" class="action-btn" data-tooltip="Guardar captura PNG del modelo 3D">
+                  <i class="codicon codicon-device-camera"></i>
+                </button>
+                <!-- 9. Selector de Color del material -->
                 <div class="model-color-wrapper" id="modelColorWrapper" data-tooltip="Color de material">
                   <input type="color" id="modelColorPicker" class="model-color-picker" value="#3b82f6" title="Color de modelo">
                 </div>
-                <!-- 7. Animaciones (habilitado solo si el modelo tiene animaciones) -->
+                <!-- 10. Animaciones (habilitado solo si el modelo tiene animaciones) -->
                 <button id="btnModelPlayAnim" class="action-btn disabled" data-tooltip="Reproducir animaciones (No disponible en este archivo)" disabled>
                   <i class="codicon codicon-play"></i>
                 </button>
@@ -306,6 +319,19 @@
                 <span id="modelLoadingText">Cargando modelo 3D...</span>
               </div>
               <div id="modelCanvasContainer" class="model-canvas-container"></div>
+              <div id="modelSectionBar" class="model-section-bar" style="display: none;">
+                <span class="section-bar-label">Corte</span>
+                <select id="modelSectionAxis" class="section-axis-select" title="Eje del plano de corte">
+                  <option value="y" selected>Eje Y</option>
+                  <option value="x">Eje X</option>
+                  <option value="z">Eje Z</option>
+                </select>
+                <input type="range" id="modelSectionSlider" class="section-slider" min="0" max="100" value="50" step="1">
+                <span id="modelSectionValue" class="section-value">50%</span>
+                <button id="btnModelSectionFlip" class="action-btn" data-tooltip="Invertir lado de corte">
+                  <i class="codicon codicon-arrow-swap"></i>
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -326,6 +352,13 @@
               <i class="codicon codicon-refresh"></i>
             </button>
           </div>
+        </div>
+        <div class="explorer-filter-bar">
+          <i class="codicon codicon-search explorer-filter-icon"></i>
+          <input type="text" id="explorerFilterInput" class="explorer-filter-input" placeholder="Filtrar archivos (Ctrl+P)..." spellcheck="false" autocomplete="off">
+          <button id="btnClearExplorerFilter" class="explorer-filter-clear" title="Limpiar filtro" style="display: none;">
+            <i class="codicon codicon-close"></i>
+          </button>
         </div>
         <div class="explorer-file-list" id="explorerFileList">
           <!-- Elementos de archivo generados dinámicamente con iconos oficiales -->
@@ -398,7 +431,7 @@
           <div class="about-identity">
             <div class="about-title-row">
               <span class="about-app-name">OmniSidecar</span>
-              <span class="about-version-badge">v1.5.0</span>
+              <span class="about-version-badge">v1.6.0</span>
               <span class="about-platform-badge">Antigravity 2.0</span>
             </div>
             <p class="about-description">
@@ -431,9 +464,9 @@
           <div class="about-repo-card">
             <div class="about-repo-header">
               <span class="about-repo-label">Repositorio GitHub Oficial:</span>
-              <a href="https://github.com/cared/antigravity-omnisidecar" target="_blank" rel="noopener noreferrer" class="about-repo-link" id="aboutRepoLink" data-tooltip="Abrir repositorio en GitHub">
+              <a href="https://github.com/Collazos022/antigravity-omnisidecar" target="_blank" rel="noopener noreferrer" class="about-repo-link" id="aboutRepoLink" data-tooltip="Abrir repositorio en GitHub">
                 <i class="codicon codicon-github"></i>
-                <span>cared/antigravity-omnisidecar</span>
+                <span>Collazos022/antigravity-omnisidecar</span>
                 <i class="codicon codicon-link-external"></i>
               </a>
             </div>
@@ -473,6 +506,6 @@
   <script src="pdf.min.js"></script>
   <script src="pdf-lib.min.js"></script>
   <script src="three.bundle.js"></script>
-  <script src="app.js?v=1.5.0"></script>
+  <script src="app.js?v=1.6.0"></script>
 </body>
 </html>

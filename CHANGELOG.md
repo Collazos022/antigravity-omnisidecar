@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí siguiendo [SemVer](https://semver.org/lang/es/).
 
+## [v1.6.0] - 2026-12-20
+
+### Visor 3D Fase 2, filtro rápido y despliegue automatizado
+- **Visor 3D — plano de corte, medición y captura:** añadidos plano de corte interactivo en ejes `X`, `Y` y `Z` con slider e inversión de lado, medición punto a punto en milímetros mediante raycasting sobre la malla y descarga directa de captura PNG.
+- **Filtro rápido en el explorador (`Ctrl + P`):** barra de búsqueda instantánea en la cabecera del árbol de archivos con expansión automática de carpetas con coincidencias y limpieza rápida con `Escape`.
+- **Verificación real de actualizaciones:** nuevo endpoint `GET /api/check-update` con caché de 12 horas contra GitHub Releases (`Collazos022/antigravity-omnisidecar`) y estado en vivo dentro del tooltip del logotipo (tolerante a modo sin conexión).
+- **Automatización de instalación y sincronización:** añadidos `scripts/sync.js` (`npm run sync`) e instalador `install.ps1` para Windows, y publicación oficial en GitHub.
+
 ## [v1.5.0] - 2026-10-26
 
 ### Identidad, UX e integración con Antigravity 2.0
